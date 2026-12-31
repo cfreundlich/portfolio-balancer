@@ -1,9 +1,6 @@
-import logging
 from pprint import pprint
 
 
-logging.basicConfig(level=logging.INFO)
-LOGGER = logging.getLogger()
 
 
 class Strategy:
