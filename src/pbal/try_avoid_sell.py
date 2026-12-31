@@ -6,8 +6,8 @@ from .strategy import Strategy
 class TryAvoidSell(Strategy):
     """which will only buy assets to try to approach the target.  It raises the
     floor of your portfolio, buying low incrementally.  This avoids incurring
-    capital gains taxes.  If you tell this strategy to free up case (giving
-    the case option a negative sign), then it will sell your highest value
+    capital gains taxes.  If you tell this strategy to free up cash (giving
+    the cash option a negative sign), then it will sell your highest value
     assets first, using capital gains tax exposure as a tie-breaker."""
 
     def _make_strategy(self, positions, cash_to_invest):
