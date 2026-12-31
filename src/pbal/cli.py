@@ -40,7 +40,7 @@ def _parser():
         choices=range(1, 5),
         default=3,
         type=int,
-        help="The minimal investment amount order of magnitude. This avoids suggesting small transactions. Default is 3, which corresponds to $1000. Setting this arg to anything than 1 might lead to overinvesting by less than the order of magnitude of the increment",
+        help="Minimum investment increment as a power of 10 (1=$10, 2=$100, 3=$1,000, 4=$10,000). Default is 3 ($1,000). Larger increments avoid small trades, though cash below the increment is left uninvested when buying.",
     )
 
     # named argument for the strategy to employ
