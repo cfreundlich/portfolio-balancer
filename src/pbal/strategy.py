@@ -1,5 +1,6 @@
 from math import floor
 from pprint import pprint
+from .costs import DEFAULT_TAX_RATES
 
 
 # dollar amounts below this are not worth trading or reporting
@@ -7,8 +8,16 @@ NOISE = 100
 
 
 class Strategy:
-    def __init__(self, positions, cash_to_invest=0.0, verbose=False, increment=3):
+    def __init__(
+        self,
+        positions,
+        cash_to_invest=0.0,
+        verbose=False,
+        increment=3,
+        tax_rates=DEFAULT_TAX_RATES,
+    ):
         self.increment = increment
+        self.tax_rates = tax_rates
         total = sum(v["PositionValue"] for v in positions.values())
         self._target_net_liquidity = cash_to_invest + total
         # the tolerance allows withdrawing exactly everything despite float error
@@ -43,6 +52,14 @@ class Strategy:
         i = table[0].index("PositionValue")
         table[0][i] = "InitialValue"
         return table
+
+    def sales(self):
+        '''Returns (position, amount) pairs for everything sold, in whole shares.'''
+        return [
+            (p, -self._shares(p) * p["MarkPrice"])
+            for p in self.proposal.values()
+            if self._shares(p) < 0
+        ]
 
     @staticmethod
     def _shares(val):

@@ -3,6 +3,7 @@ import math
 import sys
 from tabulate import tabulate
 from .strategy import NOISE
+from .costs import DEFAULT_TAX_RATES, TaxRates, sale_tax
 from .hard_rebal import HardRebal
 from .try_avoid_sell import TryAvoidSell
 from .csv import load
@@ -16,6 +17,13 @@ def finite_number(text):
     value = float(text)
     if not math.isfinite(value):
         raise argparse.ArgumentTypeError(f"must be a finite number, got {text!r}")
+    return value
+
+
+def tax_rate(text):
+    value = finite_number(text)
+    if not 0 <= value <= 100:
+        raise argparse.ArgumentTypeError(f"must be a percentage from 0 to 100, got {text!r}")
     return value
 
 
@@ -61,6 +69,21 @@ def _parser():
         help="Strategy to use to rebalance portfolio. Default is try_avoid_sell.  See https://github.com/cfreundlich/portfolio-balancer and look at code for details.",
     )
 
+    # named arguments for tax rates, in percent
+    parser.add_argument(
+        "--short-term-tax",
+        type=tax_rate,
+        default=DEFAULT_TAX_RATES.short * 100,
+        metavar="PERCENT",
+        help="Your tax rate on short-term gains, including state tax. Default is %(default)g",
+    )
+    parser.add_argument(
+        "--long-term-tax",
+        type=tax_rate,
+        default=DEFAULT_TAX_RATES.long * 100,
+        metavar="PERCENT",
+        help="Your tax rate on long-term gains, including state tax. Default is %(default)g",
+    )
     # named argument for verbosity
     parser.add_argument(
         "-v",
@@ -86,14 +109,16 @@ def pbal():
     strategy = STRATEGIES[args.strategy]
 
     # pprint(strategy(initial_positions, args.cash).proposal)
+    rates = TaxRates(args.short_term_tax / 100, args.long_term_tax / 100)
     try:
-        s = strategy(initial_positions, args.cash, args.verbose, args.increment)
+        s = strategy(initial_positions, args.cash, args.verbose, args.increment, rates)
     except ValueError as e:
         sys.exit(str(e))
 
     table = s.table()
     print(tabulate(table[1:], headers=table[0], floatfmt=",.0f"))
     _print_summary(table, args.cash, args.increment)
+    _print_costs(s, args)
 
 
 def _print_summary(table, cash, increment):
@@ -111,3 +136,15 @@ def _print_summary(table, cash, increment):
         smaller = [i for i in range(1, increment) if 10**i <= cash]
         if smaller:
             print(f"Cash is below the ${10**increment:,} increment. Try -i {max(smaller)}")
+
+
+def _print_costs(strategy, args):
+    sales = strategy.sales()
+    if not sales:
+        return
+    sold = sum(amount for _, amount in sales)
+    tax = sale_tax(sales, strategy.tax_rates)
+    print(
+        f"\nSelling {round(sold):,} costs about {round(tax):,} in tax "
+        f"({args.short_term_tax:g}% short-term, {args.long_term_tax:g}% long-term)"
+    )
