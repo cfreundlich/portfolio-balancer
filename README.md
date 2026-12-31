@@ -18,12 +18,12 @@ Check out my [companion blog post](https://cfreundlich.github.io/portfolio-balan
 
 # Usage
 ## Download Up-to-date portfolio data
-This code was written with the the IBKR margin trading account in mind.
+This code was written with the IBKR margin trading account in mind.
 To make downloading the CSV easier, I created a [Flex Query](https://portal.interactivebrokers.com/AccountManagement/AmAuthentication?action=RM_FLEX_QUERIES) that creates a CSV in the format you see in the [tests](./tests/data).
 I can't share the Flex Query settings, but you should be able to figure them out.
 If you can't, then you probably should not be using this code.
 
-If you do not use IBKR, then creating the CSV is up-to-you, but it should not very difficult.
+If you do not use IBKR, then creating the CSV is up-to-you, but it should not be very difficult.
 
 ## Install and run the cli
 ```bash
@@ -69,7 +69,7 @@ VSMAX           20100.4         94.73         0            0
 ```
 The second-to-last column, `BuyVal` specifies the amount you want to allocate to the given asset.
 
-The last column tells you what to do.  In the example above, all you need to do now is buy 10 shares of VCR, 8 shared of VDC, 3 shares of VIS, and 1 share of VNQ.
+The last column tells you what to do.  In the example above, all you need to do now is buy 10 shares of VCR, 8 shares of VDC, 3 shares of VIS, and 1 share of VNQ.
 
 To explore more features, use the `--help` flag.
 
@@ -80,7 +80,7 @@ However, it is a work-in-progress.
 ## Steps I have successfully completed
 Follow the [IBKR Client Portal Quickstart Guide](https://interactivebrokers.github.io/cpwebapi/quickstart).
 - I put my installation in `~/bin`, so if you put your binaries somewhere else, modify accordingly.
-- For MacOS Venrura users, port 5000 is used by the system, so you will need to change that in order to run.
+- For MacOS Ventura users, port 5000 is used by the system, so you will need to change that in order to run.
 - Do not forget to generate your own cert (see [the guide](https://interactivebrokers.github.io/cpwebapi/use-cases#invalid-ssl-certificate))
 Starting the server:
 ```bash
