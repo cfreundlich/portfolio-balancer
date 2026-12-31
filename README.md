@@ -18,12 +18,12 @@ Check out my [companion blog post](https://cfreundlich.github.io/portfolio-balan
 
 # Usage
 ## Download Up-to-date portfolio data
-This code was written with the the IBKR margin trading account in mind.
+This code was written with the IBKR margin trading account in mind.
 To make downloading the CSV easier, I created a [Flex Query](https://portal.interactivebrokers.com/AccountManagement/AmAuthentication?action=RM_FLEX_QUERIES) that creates a CSV in the format you see in the [tests](./tests/data).
 I can't share the Flex Query settings, but you should be able to figure them out.
 If you can't, then you probably should not be using this code.
 
-If you do not use IBKR, then creating the CSV is up-to-you, but it should not very difficult.
+If you do not use IBKR, then creating the CSV is up-to-you, but it should not be very difficult.
 
 ## Install and run the cli
 ```bash
@@ -56,20 +56,22 @@ Suppose you just pawned a $4000 diamond watch you "found" in a parking lot, and 
 ❯ pbal ~/Downloads/positions-custom.csv -i 2 -c 5000
 Symbol      InitialValue    MarkPrice    BuyVal    BuyShares
 --------  --------------  -----------  --------  -----------
-FTEC            15000          128.62         0            0
-VAW             10000          180.51         0            0
-VCR              6798.48       279.68      2800           10
-VDC              8000          192.75      1500            8
-VHT             12000.4        242.65         0            0
-VIS              9000          203.87       600            3
-VNQ              9500           83.1        100            1
-VOX              9500.14       105.39         0            0
-VPU             13001          140.63         0            0
-VSMAX           20100.4         94.73         0            0
+FTEC              15,000          129         0            0
+VAW               10,000          181         0            0
+VCR                6,798          280     2,800           10
+VDC                8,000          193     1,500            8
+VHT               12,000          243         0            0
+VIS                9,000          204       600            3
+VNQ                9,500           83       100            1
+VOX                9,500          105         0            0
+VPU               13,001          141         0            0
+VSMAX             20,100           95         0            0
 ```
 The second-to-last column, `BuyVal` specifies the amount you want to allocate to the given asset.
 
-The last column tells you what to do.  In the example above, all you need to do now is buy 10 shares of VCR, 8 shared of VDC, 3 shares of VIS, and 1 share of VNQ.
+The last column tells you what to do.  In the example above, all you need to do now is buy 10 shares of VCR, 8 shares of VDC, 3 shares of VIS, and 1 share of VNQ.
+Everything is shown in whole dollars and rounded to the nearest share, so the total can be slightly over or under the cash given.
+If the difference is $100 or more, a line under the table tells you.
 
 To explore more features, use the `--help` flag.
 
@@ -80,7 +82,7 @@ However, it is a work-in-progress.
 ## Steps I have successfully completed
 Follow the [IBKR Client Portal Quickstart Guide](https://interactivebrokers.github.io/cpwebapi/quickstart).
 - I put my installation in `~/bin`, so if you put your binaries somewhere else, modify accordingly.
-- For MacOS Venrura users, port 5000 is used by the system, so you will need to change that in order to run.
+- For MacOS Ventura users, port 5000 is used by the system, so you will need to change that in order to run.
 - Do not forget to generate your own cert (see [the guide](https://interactivebrokers.github.io/cpwebapi/use-cases#invalid-ssl-certificate))
 Starting the server:
 ```bash

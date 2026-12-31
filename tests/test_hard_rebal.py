@@ -40,3 +40,32 @@ class HardRebalTestCase(unittest.TestCase):
 
         self.assertListEqual([50000.0, 5000], table[1][-2:])
         self.assertListEqual([0.0, 0], table[2][-2:])
+
+    @staticmethod
+    def _buys(values, cash):
+        positions = {
+            k: {"Symbol": k, "PositionValue": v, "MarkPrice": 10.0, "FifoPnlUnrealized": 0.0}
+            for k, v in values.items()
+        }
+        s = HardRebal(positions, cash)
+        return {k: v["BuyVal"] for k, v in s.proposal.items()}
+
+    def test_total_matches_cash(self):
+        ten = {f"S{i}": 10000.0 for i in range(10)}
+        buys = self._buys(ten, 6000)
+        self.assertEqual(list(buys.values()), [1000.0] * 6 + [0.0] * 4)
+        self.assertEqual(sum(self._buys(ten, 4000).values()), 4000)
+        self.assertEqual(sum(self._buys(ten, 0).values()), 0)
+
+    def test_never_sells_more_than_held(self):
+        buys = self._buys({"AAA": 1600.0, "BBB": 100.0}, -1500)
+        self.assertEqual(buys, {"AAA": -1600, "BBB": 0})
+
+    def test_clamped_sale_still_covers_withdrawal(self):
+        # AAA is rounded to -2000 but only 1950 is held
+        values = {"AAA": 1950.0, "BBB": 100.0, "CCC": 100.0, "DDD": 100.0}
+        buys = self._buys(values, -2000)
+        self.assertEqual(buys, {"AAA": -1950, "BBB": 0, "CCC": 0, "DDD": -100})
+
+    def test_no_positions(self):
+        self.assertEqual(self._buys({}, 1000), {})
