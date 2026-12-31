@@ -19,9 +19,18 @@ Check out my [companion blog post](https://cfreundlich.github.io/portfolio-balan
 # Usage
 ## Download Up-to-date portfolio data
 This code was written with the IBKR margin trading account in mind.
-To make downloading the CSV easier, I created a [Flex Query](https://portal.interactivebrokers.com/AccountManagement/AmAuthentication?action=RM_FLEX_QUERIES) that creates a CSV in the format you see in the [tests](./tests/data).
-I can't share the Flex Query settings, but you should be able to figure them out.
-If you can't, then you probably should not be using this code.
+The CSV comes from a [Flex Query](https://portal.interactivebrokers.com/AccountManagement/AmAuthentication?action=RM_FLEX_QUERIES) that I call "Portfolio Balancer".
+To make your own, create an Activity Flex Query with CSV output, column headers on, and these two sections:
+
+| Section | Columns |
+| --- | --- |
+| Realized and unrealized performance summary | `ClientAccountID`, `Symbol`, `UnrealizedSTProfit`, `UnrealizedSTLoss`, `UnrealizedLTProfit`, `UnrealizedLTLoss` |
+| Open positions | `ClientAccountID`, `Symbol`, `PositionValue`, `MarkPrice` |
+
+The CSV has both sections in one file, each with its own header row, as in the example below and in the [tests](./tests/data).
+`ClientAccountID` is not used, and the order of the sections and columns does not matter.
+
+Save the file as `current_holdings.csv` in the root of this repo. Git ignores every CSV outside `tests/data`, so your holdings stay out of your commits. Never put a real export in `tests/data`.
 
 If you do not use IBKR, then creating the CSV is up-to-you, but it should not be very difficult.
 
@@ -37,23 +46,35 @@ Now, you are all set to run the `pbal` command to suggest some trades you can ma
 ## Example
 Suppose you have a portfolio with the following positions in the CSV format this software is expecting:
 ```
-"Symbol","PositionValue","MarkPrice","FifoPnlUnrealized"
-"FTEC","15000.00","128.62","3343.9673"
-"VAW","10000.00","180.51","893.3955"
-"VCR","6798.48","279.68","1700.9984"
-"VDC","8000","192.75","-1192.065125"
-"VHT","12000.43","242.65","18.5908"
-"VIS","9000","203.87","-2382.175"
-"VNQ","9500","83.1","-1745.915301"
-"VOX","9500.14","105.39","-2075.3452"
-"VPU","13000.99","140.63","4933.423"
-"VSMAX","20100.44","94.73","802.809999"
+"ClientAccountID","Symbol","UnrealizedSTProfit","UnrealizedSTLoss","UnrealizedLTProfit","UnrealizedLTLoss"
+"U0000000","FTEC","0","0","3343.9673","0"
+"U0000000","VAW","0","0","893.3955","0"
+"U0000000","VCR","0","0","1700.9984","0"
+"U0000000","VDC","0","0","0","-1192.065125"
+"U0000000","VHT","0","0","18.5908","0"
+"U0000000","VIS","0","0","0","-2382.175"
+"U0000000","VNQ","0","0","0","-1745.915301"
+"U0000000","VOX","0","0","0","-2075.3452"
+"U0000000","VPU","0","0","4933.423","0"
+"U0000000","VSMAX","0","0","802.809999","0"
+"U0000000","","0","0","11693.184999","-7395.500626"
+"ClientAccountID","Symbol","PositionValue","MarkPrice"
+"U0000000","FTEC","15000.00","128.62"
+"U0000000","VAW","10000.00","180.51"
+"U0000000","VCR","6798.48","279.68"
+"U0000000","VDC","8000","192.75"
+"U0000000","VHT","12000.43","242.65"
+"U0000000","VIS","9000","203.87"
+"U0000000","VNQ","9500","83.1"
+"U0000000","VOX","9500.14","105.39"
+"U0000000","VPU","13000.99","140.63"
+"U0000000","VSMAX","20100.44","94.73"
 ```
-Let's assume this file is in the location `~/Downloads/positions-custom.csv`.  Note that this is the default location the software will look for the CSV, but I will show the full command in the example below.
+Let's assume this file is saved as `current_holdings.csv` in the directory you are in.  Note that this is the default location the software will look for the CSV, but I will show the full command in the example below.
 
 Suppose you just pawned a $4000 diamond watch you "found" in a parking lot, and you decide you want to take an additional $1000 in margin from your broker, and that you want to plow it all into your brokerage account.  You also don't want to bother with trades less than $100, so you use the following command and output:
 ```
-❯ pbal ~/Downloads/positions-custom.csv -i 2 -c 5000
+❯ pbal current_holdings.csv -i 2 -c 5000
 Symbol      InitialValue    MarkPrice    BuyVal    BuyShares
 --------  --------------  -----------  --------  -----------
 FTEC              15,000          129         0            0

@@ -44,7 +44,7 @@ class HardRebalTestCase(unittest.TestCase):
     @staticmethod
     def _buys(values, cash):
         positions = {
-            k: {"Symbol": k, "PositionValue": v, "MarkPrice": 10.0, "FifoPnlUnrealized": 0.0}
+            k: {"Symbol": k, "PositionValue": v, "MarkPrice": 10.0, "ShortTermPnl": 0.0, "LongTermPnl": 0.0}
             for k, v in values.items()
         }
         s = HardRebal(positions, cash)

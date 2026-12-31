@@ -1,7 +1,6 @@
 import argparse
 import math
 import sys
-from pathlib import Path
 from tabulate import tabulate
 from .strategy import NOISE
 from .hard_rebal import HardRebal
@@ -10,7 +9,7 @@ from .csv import load
 
 
 STRATEGIES = {"hard_rebalance": HardRebal, "try_avoid_sell": TryAvoidSell}
-DEFAULT_CSV = f"{Path.home()}/Downloads/positions-custom.csv"
+DEFAULT_CSV = "current_holdings.csv"
 
 
 def finite_number(text):
@@ -31,7 +30,7 @@ def _parser():
         "data",
         nargs="?",
         default=DEFAULT_CSV,
-        help=f"The file containing portfolio data. Default is {DEFAULT_CSV}.",
+        help=f"The CSV from the Portfolio Balancer Flex Query. Default is {DEFAULT_CSV} in the current directory.",
     )
 
     # named argument for the cash to invest

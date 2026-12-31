@@ -24,7 +24,7 @@ class TryAvoidSell(Strategy):
     @staticmethod
     def _gain_per_dollar(position):
         value = position["PositionValue"]
-        return position["FifoPnlUnrealized"] / value if value else 0.0
+        return (position["ShortTermPnl"] + position["LongTermPnl"]) / value if value else 0.0
 
     def _buy(self, positions, final_vals, cash):
         delta = 10 ** self.increment
