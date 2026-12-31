@@ -1,5 +1,5 @@
 import unittest
-from src.pbal.costs import TaxRates, sale_tax, tax_per_dollar
+from src.pbal.costs import TaxRates, added_interest, sale_tax, tax_per_dollar, yearly_interest
 from src.pbal.try_avoid_sell import TryAvoidSell
 from tests.test_issues import IssueCase
 
@@ -25,6 +25,19 @@ class TaxTestCase(unittest.TestCase):
             with self.subTest(short=short, long=long):
                 sales = [(position(1000, short), 1000), (position(1000, 0, long), 1000)]
                 self.assertAlmostEqual(sale_tax(sales, RATES), tax)
+
+
+class InterestTestCase(unittest.TestCase):
+    def test_tiers_are_blended(self):
+        self.assertAlmostEqual(yearly_interest(100_000, 0.04, "pro"), 5500)
+        self.assertAlmostEqual(yearly_interest(200_000, 0.04, "pro"), 5500 + 5000)
+        self.assertAlmostEqual(yearly_interest(200_000, 0.04, "lite"), 13000)
+
+    def test_added_to_existing_loan(self):
+        self.assertAlmostEqual(added_interest(20_000, 90_000, 0.04, "pro"), 550 + 500)
+
+    def test_negative_benchmark_counts_as_zero(self):
+        self.assertAlmostEqual(yearly_interest(1000, -0.01, "pro"), 15)
 
 
 class SellOrderTestCase(unittest.TestCase):
@@ -58,18 +71,27 @@ class SellOrderTestCase(unittest.TestCase):
 
 
 class CostOutputTestCase(IssueCase):
-    def test_tax_on_sale(self):
+    def test_sell_versus_borrow(self):
         self.write("AAA,20000,10,10000")
-        out = self.cli("-c", "-10000", "--long-term-tax", "20").stdout
+        out = self.cli("-c", "-10000", "--long-term-tax", "20", "-b", "4.5").stdout
         self.assertIn("Selling 10,000 costs about 1,000 in tax", out)
+        self.assertIn("Borrowing 10,000 costs about 600 a year in interest (6.00%", out)
+        self.assertIn("within 20 months", out)
 
-    def test_buying_shows_no_tax(self):
+    def test_buying_shows_interest_only(self):
         self.write("AAA,20000,10,10000")
-        self.assertNotIn("tax", self.cli("-c", "10000").stdout)
+        out = self.cli("-c", "10000", "-b", "4.5").stdout
+        self.assertIn("about 600 a year", out)
+        self.assertNotIn("tax", out)
+
+    def test_without_benchmark(self):
+        self.write("AAA,20000,10,10000")
+        self.assertIn("Pass --benchmark", self.cli("-c", "-1000").stdout)
 
     def test_bad_rates(self):
         self.write("AAA,1000,10,0")
         self.assertCleanError(self.cli("--long-term-tax", "101"))
+        self.assertCleanError(self.cli("--margin-loan=-5"))
 
 
 if __name__ == "__main__":

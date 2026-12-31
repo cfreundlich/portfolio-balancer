@@ -1,4 +1,4 @@
-"""Estimates what a proposal costs: capital gains tax.
+"""Estimates what a proposal costs: capital gains tax, and margin interest.
 
 All rates are fractions, so 0.15 is 15%.
 """
@@ -7,6 +7,19 @@ from collections import namedtuple
 
 TaxRates = namedtuple("TaxRates", ["short", "long"])
 DEFAULT_TAX_RATES = TaxRates(short=0.24, long=0.15)
+
+# IBKR charges each slice of a USD loan the benchmark rate plus a spread:
+# (upper limit of the slice, spread).  Spreads as of December 2026, from
+# https://www.interactivebrokers.com/en/trading/margin-rates.php
+MARGIN_TIERS = {
+    "pro": [
+        (100_000, 0.015),
+        (1_000_000, 0.01),
+        (50_000_000, 0.0075),
+        (float("inf"), 0.005),
+    ],
+    "lite": [(float("inf"), 0.025)],
+}
 
 
 def tax_per_dollar(position, rates):
@@ -31,3 +44,20 @@ def sale_tax(sales, rates):
         net = max(short + long, 0.0)
         return net * (rates.short if short > long else rates.long)
     return short * rates.short + long * rates.long
+
+
+def yearly_interest(loan, benchmark, plan):
+    total = lower = 0.0
+    for upper, spread in MARGIN_TIERS[plan]:
+        if loan <= lower:
+            break
+        total += (min(loan, upper) - lower) * (max(benchmark, 0.0) + spread)
+        lower = upper
+    return total
+
+
+def added_interest(amount, loan, benchmark, plan):
+    '''Yearly interest on borrowing amount on top of an existing loan.'''
+    return yearly_interest(loan + amount, benchmark, plan) - yearly_interest(
+        loan, benchmark, plan
+    )
