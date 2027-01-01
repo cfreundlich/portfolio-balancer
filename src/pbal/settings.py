@@ -2,11 +2,19 @@
 import json
 import math
 from collections import namedtuple
-from .costs import MARGIN_TIERS, TaxRates
+from .costs import MARGIN_TIERS, Gains, TaxRates
 
 
-Settings = namedtuple("Settings", ["targets", "tax_rates", "plan"])
-KEYS = {"targets", "short_term_tax", "long_term_tax", "plan"}
+Settings = namedtuple("Settings", ["targets", "tax_rates", "plan", "tax_year", "earlier_gains"])
+KEYS = {
+    "targets",
+    "short_term_tax",
+    "long_term_tax",
+    "plan",
+    "tax_year",
+    "losses_carried_over",
+    "gains_elsewhere",
+}
 
 
 def read_json(fname):
@@ -46,6 +54,11 @@ def percent(data, key):
     return number(data[key], key, 0, 100) / 100
 
 
+def by_term(data, key, low=-math.inf):
+    check_keys(data[key], {"short", "long"}, key)
+    return Gains(*(number(data[key][k], f"{key}: {k}", low) for k in Gains._fields))
+
+
 def load_settings(fname):
     data = read_json(fname)
     check_keys(data, KEYS, fname)
@@ -60,8 +73,12 @@ def load_settings(fname):
 
     if data["plan"] not in MARGIN_TIERS:
         raise ValueError(f"plan must be one of: {', '.join(MARGIN_TIERS)}")
+    losses = by_term(data, "losses_carried_over", low=0)
+    elsewhere = by_term(data, "gains_elsewhere")
     return Settings(
         targets=targets,
         tax_rates=TaxRates(percent(data, "short_term_tax"), percent(data, "long_term_tax")),
         plan=data["plan"],
+        tax_year=int(number(data["tax_year"], "tax_year", 2000, 2200)),
+        earlier_gains=Gains(elsewhere.short - losses.short, elsewhere.long - losses.long),
     )

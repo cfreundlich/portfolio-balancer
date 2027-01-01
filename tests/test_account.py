@@ -57,6 +57,10 @@ class AccountTestCase(FileCase):
         data["trades"]["YEAR_TO_DATE"] = data["trades"]["LAST_QUARTER"]
         self.assertEqual(self.account(data).positions["AAA"]["ShortTermPnl"], 60)
 
+    def test_realized_this_year(self):
+        sales = (trade("AAA", "2027-01-02", 5, 10, "SELL", 70), trade("AAA", "2026-12-30", 5, 10, "SELL", 900))
+        self.assertEqual(self.account(account(("AAA", 1000, 10, 0), trades=sales)).realized, 70)
+
     def test_fund_not_held_yet(self):
         data = account(("AAA", 1000, 10, 0), prices={"NEW": 50})
         loaded = self.account(data, "AAA", "NEW").positions
@@ -98,12 +102,19 @@ class SettingsTestCase(FileCase):
     def test_percentages_become_fractions(self):
         self.assertEqual(self.settings().tax_rates, (0.4, 0.2))
 
+    def test_losses_and_gains_are_combined(self):
+        settings = self.settings(losses_carried_over={"short": 10, "long": 500},
+                                 gains_elsewhere={"short": -30, "long": 200})
+        self.assertEqual(settings.earlier_gains, (-40, -300))
+
     def test_example_file(self):
         self.assertEqual(len(load_settings(str(ROOT / "settings.example.json")).targets), 10)
 
     def test_bad_values(self):
         for changes in ({"targets": {}}, {"targets": {"AAA": 0}}, {"plan": "gold"}, {"typo": 1},
-                        {"long_term_tax": 101}, {"long_term_tax": "20"}):
+                        {"long_term_tax": 101}, {"long_term_tax": "20"},
+                        {"losses_carried_over": {"short": 0, "long": -5}},
+                        {"gains_elsewhere": {"long": 5}}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 self.settings(**changes)
 

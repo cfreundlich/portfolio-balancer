@@ -1,5 +1,5 @@
 import unittest
-from src.pbal.costs import TaxRates, added_interest, sale_tax, tax_per_dollar, yearly_interest
+from src.pbal.costs import Gains, TaxRates, added_interest, sale_tax, tax_per_dollar, yearly_interest
 from src.pbal.try_avoid_sell import TryAvoidSell
 from tests.test_issues import IssueCase
 
@@ -25,6 +25,14 @@ class TaxTestCase(unittest.TestCase):
             with self.subTest(short=short, long=long):
                 sales = [(position(1000, short), 1000), (position(1000, 0, long), 1000)]
                 self.assertAlmostEqual(sale_tax(sales, RATES), tax)
+
+
+    def test_earlier_losses_and_gains(self):
+        sale = [(position(1000, 0, 500), 1000)]
+        for earlier, tax in ((Gains(0, -500), 0), (Gains(-500, 0), 0), (Gains(0, -200), 60),
+                             (Gains(900, 0), 100), (Gains(0, 900), 100)):
+            with self.subTest(earlier=earlier):
+                self.assertAlmostEqual(sale_tax(sale, RATES, earlier), tax)
 
 
 class InterestTestCase(unittest.TestCase):

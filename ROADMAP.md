@@ -14,7 +14,7 @@ These come from the [blog post](https://cfreundlich.github.io/portfolio-balancer
 5. **No market timing:** rebalance about once a quarter.
 
 ## Steps
-Steps 1 and 2 are done. Related steps share an issue and a pull request: 1 and 2, 3 and 4, 5 to 7.
+Steps 1 to 4 are done. Related steps share an issue and a pull request: 1 and 2, 3 and 4, 5 to 7.
 
 ### 1. Private settings file
 Today the targets are whatever is in the account, so a new fund cannot enter at $0 and a fund that is sold off disappears.

@@ -15,9 +15,11 @@ class Strategy:
         verbose=False,
         increment=3,
         tax_rates=TaxRates(short=0.0, long=0.0),
+        gain_limit=0.0,
     ):
         self.increment = increment
         self.tax_rates = tax_rates
+        self.gain_limit = gain_limit
         total = sum(v["PositionValue"] for v in positions.values())
         self._target_net_liquidity = cash_to_invest + total
         # the tolerance allows withdrawing exactly everything despite float error
