@@ -9,6 +9,8 @@ SETTINGS = {
     "tax_year": 2027,
     "losses_carried_over": {"short": 0, "long": 0},
     "gains_elsewhere": {"short": 0, "long": 0},
+    "max_loan_percent": 30,
+    "interest_deduction_percent": 50,
 }
 
 
@@ -43,9 +45,12 @@ def account(*rows, cash=0.0, trades=(), trade_date="2027-01-04", **extra):
     total = sum(row[1] for row in rows)
     return {
         "trade_date": trade_date,
-        "summary": {"gross_position_value": total, "total_cash_value": cash},
+        "summary": {"gross_position_value": total, "total_cash_value": cash,
+                    "maintenance_margin": 0.25 * total},
         "positions": {"positions": held},
         "trades": replies,
+        "orders": {"orders": []},
+        "instructions": {"instructions": []},
         "prices": {},
         **extra,
     }

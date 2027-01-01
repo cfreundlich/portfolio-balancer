@@ -5,7 +5,8 @@ from collections import namedtuple
 from .costs import MARGIN_TIERS, Gains, TaxRates
 
 
-Settings = namedtuple("Settings", ["targets", "tax_rates", "plan", "tax_year", "earlier_gains"])
+Settings = namedtuple("Settings", ["targets", "tax_rates", "plan", "tax_year", "earlier_gains",
+                                   "max_loan", "interest_deduction"])
 KEYS = {
     "targets",
     "short_term_tax",
@@ -14,6 +15,8 @@ KEYS = {
     "tax_year",
     "losses_carried_over",
     "gains_elsewhere",
+    "max_loan_percent",
+    "interest_deduction_percent",
 }
 
 
@@ -80,5 +83,7 @@ def load_settings(fname):
         tax_rates=TaxRates(percent(data, "short_term_tax"), percent(data, "long_term_tax")),
         plan=data["plan"],
         tax_year=int(number(data["tax_year"], "tax_year", 2000, 2200)),
+        max_loan=percent(data, "max_loan_percent"),
+        interest_deduction=percent(data, "interest_deduction_percent"),
         earlier_gains=Gains(elsewhere.short - losses.short, elsewhere.long - losses.long),
     )

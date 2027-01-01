@@ -1,5 +1,4 @@
 from math import floor
-from pprint import pprint
 from .costs import TaxRates
 
 
@@ -12,7 +11,6 @@ class Strategy:
         self,
         positions,
         cash_to_invest=0.0,
-        verbose=False,
         increment=3,
         tax_rates=TaxRates(short=0.0, long=0.0),
         gain_limit=0.0,
@@ -30,9 +28,6 @@ class Strategy:
             )
         self._total_weight = sum(self._weight(v) for v in positions.values())
         self.proposal = self._make_strategy(positions, cash_to_invest)
-        if verbose:
-            pprint(positions)
-            
 
     @staticmethod
     def _weight(position):

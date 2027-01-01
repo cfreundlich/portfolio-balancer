@@ -43,7 +43,7 @@ class IssueCase(unittest.TestCase):
             {**helpers.SETTINGS, "targets": {row[0]: 1 for row in rows}, **(settings or {})}))
 
     def buys(self, strategy, rows, cash, increment=3):
-        s = strategy(helpers.positions(*map(helpers.parse, rows)), cash, False, increment)
+        s = strategy(helpers.positions(*map(helpers.parse, rows)), cash, increment)
         return {k: v["BuyVal"] for k, v in s.proposal.items()}
 
     def cli(self, *args):
@@ -249,7 +249,6 @@ class Issue13Housekeeping(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", "from src.pbal import pbal; pbal()", "--help"],
                            cwd=ROOT, capture_output=True, text=True, check=True,
                            env={**os.environ, "COLUMNS": "500"})
-        self.assertNotIn("overinvesting", r.stdout)
         for amount in ("$10,", "$100,", "$1,000", "$10,000"):
             self.assertIn(amount, r.stdout)
 

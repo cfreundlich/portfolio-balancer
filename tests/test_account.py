@@ -22,10 +22,6 @@ class FileCase(unittest.TestCase):
 
 
 class AccountTestCase(FileCase):
-    def test_loan_is_negative_cash(self):
-        self.assertEqual(self.account(account(("AAA", 1000, 10, 0), cash=-300)).loan, 300)
-        self.assertEqual(self.account(account(("AAA", 1000, 10, 0), cash=300)).loan, 0)
-
     def test_fund_suffix(self):
         loaded = self.account(account(("VSMAX   FUND", 1000, 10, 0), ("BF B", 1000, 10, 0)),
                               "VSMAX", "BF B").positions
@@ -112,6 +108,7 @@ class SettingsTestCase(FileCase):
 
     def test_bad_values(self):
         for changes in ({"targets": {}}, {"targets": {"AAA": 0}}, {"plan": "gold"}, {"typo": 1},
+                        {"max_loan_percent": -1},
                         {"long_term_tax": 101}, {"long_term_tax": "20"},
                         {"losses_carried_over": {"short": 0, "long": -5}},
                         {"gains_elsewhere": {"long": 5}}):

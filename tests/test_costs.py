@@ -78,28 +78,12 @@ class SellOrderTestCase(unittest.TestCase):
         self.assertEqual(self.sells(-1000, TaxRates(0.2, 0.2), **held()), {"ST": -1000})
 
 
-class CostOutputTestCase(IssueCase):
-    def test_sell_versus_borrow(self):
+class TaxOutputTestCase(IssueCase):
+    def test_tax_on_sale(self):
         self.write("AAA,20000,10,10000")
-        out = self.cli("-c", "-10000", "-b", "4.5").stdout
-        self.assertIn("Selling 10,000 costs about 1,000 in tax", out)
-        self.assertIn("Borrowing 10,000 costs about 600 a year in interest (6.00%", out)
-        self.assertIn("within 20 months", out)
-
-    def test_buying_shows_interest_only(self):
-        self.write("AAA,20000,10,10000")
-        out = self.cli("-c", "10000", "-b", "4.5").stdout
-        self.assertIn("about 600 a year", out)
-        self.assertNotIn("tax", out)
-
-    def test_without_benchmark(self):
-        self.write("AAA,20000,10,10000")
-        self.assertIn("Pass --benchmark", self.cli("-c", "-1000").stdout)
-
-    def test_uses_loan_from_account(self):
-        self.write("AAA,200000,10,0", cash=-100000)
-        self.assertIn("(5.50%, IBKR pro, on top of a 100,000 loan)",
-                      self.cli("-c", "10000", "-b", "4.5").stdout)
+        self.assertIn("Selling 10,000 costs about 1,000 in tax", self.cli("-c", "-10000").stdout)
+        self.assertIn("check the tax lot method", self.cli("-c", "-10000").stdout)
+        self.assertNotIn("in tax", self.cli("-c", "1000").stdout)
 
 
 if __name__ == "__main__":

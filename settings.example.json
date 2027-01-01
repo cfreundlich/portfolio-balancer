@@ -22,5 +22,7 @@
   "gains_elsewhere": {
     "short": 0,
     "long": 0
-  }
+  },
+  "max_loan_percent": 20,
+  "interest_deduction_percent": 35
 }
