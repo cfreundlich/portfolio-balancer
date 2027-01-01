@@ -1,6 +1,7 @@
 """One validation class per GitHub issue (#1 - #13). All data here is made up."""
 import ast
 import contextlib
+import csv
 import io
 import os
 import subprocess
@@ -14,7 +15,10 @@ from src.pbal.hard_rebal import HardRebal
 from src.pbal.try_avoid_sell import TryAvoidSell
 
 ROOT = Path(__file__).resolve().parent.parent
-HEADER = "Symbol,PositionValue,MarkPrice,FifoPnlUnrealized"
+PNL_HEADER = "ClientAccountID,Symbol,UnrealizedSTProfit,UnrealizedSTLoss,UnrealizedLTProfit,UnrealizedLTLoss"
+POSITION_HEADER = "ClientAccountID,Symbol,PositionValue,MarkPrice"
+ACCOUNT = "U0000000"
+# each row is Symbol,PositionValue,MarkPrice,unrealized gain
 README_EXAMPLE = [
     "FTEC,15000.00,128.62,3343.9673",
     "VAW,10000.00,180.51,893.3955",
@@ -35,10 +39,19 @@ class IssueCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "positions.csv"
 
-    def write(self, *rows, header=HEADER, bom=False):
-        text = "\n".join((header,) + rows) + "\n"
+    def write_text(self, *lines, bom=False):
+        text = "\n".join(lines) + "\n"
         self.path.write_text(text, encoding="utf-8-sig" if bom else "utf-8")
         return str(self.path)
+
+    def write(self, *rows, bom=False):
+        """Write rows as a Flex Query export: gains, their total, then positions."""
+        gains, positions = [], []
+        for symbol, value, price, gain in csv.reader(rows):
+            gains.append(f'{ACCOUNT},{symbol},0,0,"{gain}",0')
+            positions.append(f'{ACCOUNT},{symbol},"{value}",{price}')
+        return self.write_text(PNL_HEADER, *gains, f"{ACCOUNT},,1,-1,1,-1",
+                               POSITION_HEADER, *positions, bom=bom)
 
     def buys(self, strategy, rows, cash, increment=3):
         s = strategy(load(self.write(*rows)), cash, False, increment)
@@ -91,8 +104,11 @@ class Issue01DuplicateTestNames(unittest.TestCase):
 
 class Issue02ColumnOrder(IssueCase):
     def test_reordered_and_extra_columns(self):
-        header = "MarkPrice,Extra,Symbol,FifoPnlUnrealized,PositionValue"
-        self.write("10,x,AAA,0,50000", "20,y,BBB,0,60000", header=header)
+        self.write_text(
+            "MarkPrice,Extra,Symbol,PositionValue", "10,x,AAA,50000", "20,y,BBB,60000",
+            "UnrealizedLTLoss,UnrealizedLTProfit,Symbol,UnrealizedSTLoss,UnrealizedSTProfit",
+            "0,0,AAA,0,0", "0,0,BBB,0,0",
+        )
         rows = self.rows(self.cli("-c", "10000"))
         self.assertEqual(rows["AAA"], [50000, 10, 10000, 1000])
         self.assertEqual(rows["BBB"], [60000, 20, 0, 0])
@@ -107,7 +123,7 @@ class Issue03DuplicateSymbols(IssueCase):
     def test_merges_and_warns(self):
         p, err = self.load_quietly("AAA,10000,10,5", "AAA,5000,11,-7", "BBB,12000,10,0")
         self.assertEqual(p["AAA"]["PositionValue"], 15000)
-        self.assertEqual(p["AAA"]["FifoPnlUnrealized"], -2)
+        self.assertEqual(p["AAA"]["LongTermPnl"], -2)
         self.assertEqual(p["AAA"]["MarkPrice"], 10)
         self.assertIn("AAA", err)
         self.assertNotIn("BBB", err)
@@ -227,7 +243,7 @@ class Issue10BomAndCommas(IssueCase):
 
     def test_thousands_separator(self):
         p = load(self.write('AAA,"1,234,567.5",10,"-1,000"'))["AAA"]
-        self.assertEqual((p["PositionValue"], p["FifoPnlUnrealized"]), (1234567.5, -1000))
+        self.assertEqual((p["PositionValue"], p["LongTermPnl"]), (1234567.5, -1000))
 
 
 class Issue11CleanErrors(IssueCase):
@@ -242,15 +258,26 @@ class Issue11CleanErrors(IssueCase):
         self.path.write_text("")
         self.assertCleanError(self.cli("-c", "1000"))
 
+    def test_missing_section(self):
+        self.write_text(POSITION_HEADER, f"{ACCOUNT},AAA,1000,10")
+        self.assertCleanError(self.cli(), "UnrealizedSTProfit")
+        self.write_text(PNL_HEADER, f"{ACCOUNT},AAA,0,0,0,0")
+        self.assertCleanError(self.cli(), "PositionValue", "MarkPrice")
+
     def test_missing_column(self):
-        self.write("AAA,1000,10", header="Symbol,PositionValue,MarkPrice")
-        self.assertCleanError(self.cli(), "FifoPnlUnrealized")
+        self.write_text(PNL_HEADER, f"{ACCOUNT},AAA,0,0,0,0",
+                        "Symbol,PositionValue", "AAA,1000")
+        self.assertCleanError(self.cli(), "MarkPrice")
+
+    def test_short_row(self):
+        self.write_text(PNL_HEADER, f"{ACCOUNT},AAA,0,0,0",
+                        POSITION_HEADER, f"{ACCOUNT},AAA,1000,10")
+        self.assertCleanError(self.cli(), "AAA", "UnrealizedLTLoss")
 
     def test_bad_values(self):
         for row, column in (("AAA,abc,10,0", "PositionValue"), ("AAA,,10,0", "PositionValue"),
-                            ("AAA,nan,10,0", "PositionValue"), ("AAA,1000,10,inf", "FifoPnlUnrealized"),
-                            ("AAA,1000,0,0", "MarkPrice"), ("AAA,1000,-1,0", "MarkPrice"),
-                            ("AAA,1000,10", "FifoPnlUnrealized")):
+                            ("AAA,nan,10,0", "PositionValue"), ("AAA,1000,10,inf", "UnrealizedLTProfit"),
+                            ("AAA,1000,0,0", "MarkPrice"), ("AAA,1000,-1,0", "MarkPrice")):
             with self.subTest(row=row):
                 self.write(row)
                 self.assertCleanError(self.cli(), "AAA", column)
@@ -279,7 +306,7 @@ class Issue13Housekeeping(unittest.TestCase):
 
     @unittest.skipUnless((ROOT / ".git").exists(), "needs a git checkout")
     def test_gitignore(self):
-        for path in (".DS_Store", "src/pbal/__pycache__/", ".venv/", "positions-custom.csv"):
+        for path in (".DS_Store", "src/pbal/__pycache__/", ".venv/", "current_holdings.csv"):
             self.assertTrue(self.ignored(path), path)
         self.assertFalse(self.ignored("tests/data/basic.csv"))
 

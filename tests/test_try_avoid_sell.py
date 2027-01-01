@@ -53,7 +53,7 @@ class TryAvoidSellTestCase(unittest.TestCase):
     @staticmethod
     def _buys(rows, cash):
         positions = {
-            k: {"Symbol": k, "PositionValue": v, "MarkPrice": 10.0, "FifoPnlUnrealized": pnl}
+            k: {"Symbol": k, "PositionValue": v, "MarkPrice": 10.0, "ShortTermPnl": 0.0, "LongTermPnl": pnl}
             for k, v, pnl in rows
         }
         s = TryAvoidSell(positions, cash)
