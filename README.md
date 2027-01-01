@@ -1,103 +1,64 @@
-# portfolio-balance
-The basic idea of these portfolio balancing strategies is that you set a target and periodically (no more than once a quarter) trade in order to get closer to these targets.
+# Portfolio Balancer
 
-Portfolio Balancer's currently supported strategies are predicated on the assumption that the investor wants equal distribution of value across all assets in their portfolio. Investors can pick whatever collection of assets they want, but the general idea is that they span a broad array of sectors and market capitalizations using low cost ETFs, for example, one may want to target 10% allocation to each of these ten ETFs:
-  1. FTEC
-  1. VAW
-  1. VCR
-  1. VDC
-  1. VHT
-  1. VIS
-  1. VNQ
-  1. VOX
-  1. VPU
-  1. VSMAX
+A fundamentals-based way to run your own portfolio, and a tool that helps you stick to it.
+This is adapted from my [blog post](https://cfreundlich.github.io/portfolio-balancer/). For setup and commands, see [the technical guide](./docs/GUIDE.md).
 
-This makes trading very boring, but it minimizes variance without sacrificing expected value.  It also gives you some flexibility to buy low and sell high.
-Check out my [companion blog post](https://cfreundlich.github.io/portfolio-balancer/) for more motivation and explanation of this strategy and how it is executed in this library.
+## Why
+There's no longer a need for "wealth managers" that siphon 1% of your savings every year.
 
-# Usage
-## Connect to your account
-This code was written with an IBKR margin account in mind, and it is meant to be run by Claude.
-Connect Claude to [IBKR's official connector](https://www.interactivebrokers.com/en/trading/ai-integrations.php), and it can read your positions, loan and recent trades without any exports:
-```bash
-claude mcp add --transport http ibkr https://api.ibkr.com/v1/api/mcp-public
-```
-Claude saves the connector's replies in `account.json`. The format is described in [account.py](./src/pbal/account.py). If you do not use IBKR, you can write that file yourself.
+For many investors, picking a target retirement date fund and not thinking about it until they approach that date is a fine strategy. I personally do not think these funds offer as broad exposure to various sectors and market caps as I would like. Investing in one and only one fund also limits your ability to exploit market fluctuations by buying low and selling high.
 
-## Choose your targets
-Copy `settings.example.json` to `settings.json`, then fill in your funds, tax rates, IBKR plan (`pro` or `lite`) and borrowing limit. Rates are in percent.
-The numbers next to the funds are weights, so equal numbers mean equal shares.
-Anything you hold that is not on the list is left alone.
+Most investors instead try to pick stocks. I am by no means claiming there is something inherently wrong with this, essentially gambling, as long as it is done with disposable income. I am claiming that it is not a sound strategy.
 
-Git ignores both files, so your finances stay out of your commits.
+So I propose hand-crafting a diverse portfolio of low-cost ETFs, and letting software keep it balanced.
 
-## Install and run the cli
-```bash
-cd /wherever/you/keep/your/code
-git clone git@github.com:cfreundlich/portfolio-balancer.git
-cd portfolio-balancer
-pip install .
-```
-Now, you are all set to run the `pbal` command to suggest some trades you can make to push your portfolio allocations toward the target.
+## Setting a target
+Pick whatever collection of assets you want, but the general idea is to span a broad array of sectors, equity types and market capitalizations using low-cost ETFs. Diversity is a simple way to minimize the risk of any individual crisis, without stock picking. Consider leaning away from the part of the economy where you work.
 
-## Example
-Suppose you hold the ten ETFs above, in the amounts shown under `InitialValue` below.
+For example, you may want to target a 10% allocation to each of these ten funds:
+  1. FTEC - Information Technology
+  1. VAW - Materials
+  1. VCR - Consumer Discretionary
+  1. VDC - Consumer Staples
+  1. VHT - Health Care
+  1. VIS - Industrials
+  1. VNQ - Real Estate
+  1. VOX - Communication Services
+  1. VPU - Utilities
+  1. VSMAX - Small-Cap Index
 
-Suppose you just pawned a $4000 diamond watch you "found" in a parking lot, and you decide you want to take an additional $1000 in margin from your broker, and that you want to plow it all into your brokerage account.  You also don't want to bother with trades less than $100, so you use the following command and output:
-```
-❯ pbal -i 2 -c 5000
-Symbol      InitialValue    MarkPrice    BuyVal    BuyShares
---------  --------------  -----------  --------  -----------
-FTEC              15,000          129         0            0
-VAW               10,000          181         0            0
-VCR                6,798          280     2,800           10
-VDC                8,000          193     1,500            8
-VHT               12,000          243         0            0
-VIS                9,000          204       600            3
-VNQ                9,500           83       100            1
-VOX                9,500          105         0            0
-VPU               13,001          141         0            0
-VSMAX             20,100           95         0            0
-```
-The second-to-last column, `BuyVal` specifies the amount you want to allocate to the given asset.
+The list is by no means complete. Notably, it lacks exposure to emerging markets or any fixed income.
 
-The last column tells you what to do.  In the example above, all you need to do now is buy 10 shares of VCR, 8 shares of VDC, 3 shares of VIS, and 1 share of VNQ.
-Everything is shown in whole dollars and rounded to the nearest share, so the total can be slightly over or under the cash given.
-If the difference is $100 or more, a line under the table tells you.
+## Rebalancing toward the target
+This makes trading very boring. There are three ways to do it, and each one lets you add or withdraw cash at the same time.
 
-## Taxes and margin interest
-Buying never triggers taxes, but freeing up cash with a negative `-c` can.
-In that case, the default strategy only sells what is above the target, starting with the least tax per dollar sold.
-Short and long-term gains are taxed at the rates in your settings.
+**Try to avoid selling.** Only buy the assets that have fallen furthest behind. This raises the floor of your portfolio, buying low incrementally, without realizing any gains. It may not get you all the way to the target. If you need cash, it sells only what is above the target, starting with whatever costs the least tax.
 
-Losses offset gains first. In your settings, `losses_carried_over` holds capital losses from earlier years, as positive numbers, and `gains_elsewhere` holds what you realized this year outside this account, with losses as negative numbers. Both are for `tax_year`, so update them every January.
+**Rebalance within a tax budget.** Also sell some of what has grown past its target, but only until you have used up your capital losses from earlier years. Repeat it every year, and you move toward the target with little or no tax.
 
-To rebalance without a large tax bill, use `-s tax_budget`.
-It moves money from funds above the target to those furthest below it, and stops when the gains use up the losses you have left.
-You can set another limit with `--gain-limit`. Running it once a year moves you toward the target over time.
+**Hard rebalance.** Sell whatever is above the target and buy whatever is below it, despite the taxes.
 
-### Borrowing
-Use `--borrow` to buy on margin, and `--cash` for new money. They add up, so `-c -2000 --borrow 2000` withdraws $2,000 without selling anything.
-```
-❯ pbal --borrow 2000 --benchmark 4.14
-```
-The benchmark is IBKR's USD overnight rate, from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php).
-Under the table, you will see your loan, the room left to borrow, the yearly interest before and after deductions, and how far prices could fall before a margin call.
+## Margin
+Interest paid on a margin loan can be tax-deductible as investment interest. This acts like a discount on the interest: the more you earn, the larger the tax break.
 
-`max_loan_percent` is the most you want to borrow, as a share of your positions. Borrowing to buy more does not raise that limit. `pbal` refuses proposals that borrow past it.
-`interest_deduction_percent` is the share of interest you get back at tax time. It is only applied to money that goes into investments.
+Leveraging what you have, and plowing it into a diverse portfolio like this one, is a multiplier for long-term returns. That is the only benefit. The cost is the risk of a margin call, and losses are multiplied too. I recommend starting very slowly, borrowing no more than 20% of your assets. You set your own limit, and the software will not suggest borrowing past it.
 
-These are estimates, not tax advice:
-- Shares bought in the past year count as short-term. A sale is assumed to take an even slice of an asset's gains. IBKR sells the oldest shares first by default, which can realize more, so check your tax lot method.
-- Wash sales, and changes in rates or prices, are ignored.
-- Whether you can deduct interest depends on your tax return.
-- The margin call estimate assumes IBKR keeps asking for the same share of your portfolio's value, but it can ask for more at any time.
+All of this works for unleveraged accounts as well.
 
-To explore more features, use the `--help` flag.
+## Don't time the market
+Trying to time the market does not work, though I have succumbed to the urge many times. Whatever idea you had, an insider already had it. I typically rebalance once per quarter or less, and I recommend not looking at your portfolio until then, to avoid making emotional decisions.
 
-# Draft orders
-`pbal --json` prints the same proposal as orders, which Claude can turn into drafts in IBKR. You review and submit each one yourself.
-Sales come first, and every draft is a limit order within 0.5% of the last price.
-Mutual funds are marked `enter_by_hand`, because the connector cannot draft them.
-If orders or drafts are already waiting in IBKR, `pbal` refuses, so that running it twice does not double your trades.
+These strategies are for the long term, meaning more than 10 years. Take advantage of retirement accounts like an IRA, 401(k) or HSA first.
+
+## How it works
+I run this through [Claude](https://claude.com/claude-code), connected to my broker, IBKR:
+1. I say something like "invest $5,000" or "rebalance".
+2. Claude reads my account through [IBKR's official connector](https://www.interactivebrokers.com/en/trading/ai-integrations.php).
+3. This code decides the trades, and estimates the tax and interest. The rules are tested, so the same account always gets the same answer.
+4. Claude drafts the orders in IBKR, and I approve each one.
+
+Your holdings and settings stay in files that git ignores.
+
+See [the technical guide](./docs/GUIDE.md) to set it up.
+
+I am not a financial or tax advisor. Talk to one if you have questions.

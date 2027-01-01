@@ -4,7 +4,7 @@
 - Settings are in `settings.json`. If it is missing, copy `settings.example.json` and ask the user for their values.
 - Look up the USD tiers at https://www.interactivebrokers.com/en/trading/margin-rates.php. The benchmark is the rate charged minus the "BM +" spread. Pass it with `--benchmark`. If the tiers or spreads changed, update `MARGIN_TIERS` in `src/pbal/costs.py`.
 - Choose the strategy from what the user asks. To rebalance, use `-s tax_budget`, which only sells enough to use up capital losses. Use `--cash` for new money and `--borrow` for margin. Do not use `hard_rebalance` unless asked.
-- Present results as estimates. The limits are listed in README.md under "Taxes and margin interest".
+- Present results as estimates. The limits are listed in docs/GUIDE.md under "What the estimates leave out".
 
 # Drafting orders
 - Show the proposal first. Only draft after the user agrees to it.
@@ -14,8 +14,8 @@
 - Remind the user to submit sales first, and to check the tax lot method before submitting them.
 - Never submit, modify or cancel live orders.
 
-# Plan
-- See ROADMAP.md for planned work and its order.
+# Philosophy
+- README.md explains the investing rules this code enforces. Keep changes consistent with it.
 
 # Privacy
 - This repo is public. Never commit holdings, account numbers, tax rates or loan balances, in files, commit messages, issues or pull requests. Use made-up numbers in tests and docs.
