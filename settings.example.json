@@ -1,0 +1,17 @@
+{
+  "targets": {
+    "FTEC": 1,
+    "VAW": 1,
+    "VCR": 1,
+    "VDC": 1,
+    "VHT": 1,
+    "VIS": 1,
+    "VNQ": 1,
+    "VOX": 1,
+    "VPU": 1,
+    "VSMAX": 1
+  },
+  "short_term_tax": 35,
+  "long_term_tax": 15,
+  "plan": "pro"
+}

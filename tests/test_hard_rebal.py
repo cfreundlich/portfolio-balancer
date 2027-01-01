@@ -1,12 +1,12 @@
 import unittest
 from src.pbal.hard_rebal import HardRebal
-from src.pbal.csv import load
+from tests.helpers import positions as make_positions
 
 
 class HardRebalTestCase(unittest.TestCase):
     @staticmethod
     def _basic(cash):
-        positions = load("tests/data/basic.csv")
+        positions = make_positions(("FOO", 50000, 10, -1000), ("BAR", 100000, 5, 1000))
         return HardRebal(positions, cash)
 
     def test_basic_0_new_investment(self):

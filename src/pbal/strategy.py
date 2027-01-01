@@ -1,6 +1,6 @@
 from math import floor
 from pprint import pprint
-from .costs import DEFAULT_TAX_RATES
+from .costs import TaxRates
 
 
 # dollar amounts below this are not worth trading or reporting
@@ -14,7 +14,7 @@ class Strategy:
         cash_to_invest=0.0,
         verbose=False,
         increment=3,
-        tax_rates=DEFAULT_TAX_RATES,
+        tax_rates=TaxRates(short=0.0, long=0.0),
     ):
         self.increment = increment
         self.tax_rates = tax_rates
@@ -26,10 +26,19 @@ class Strategy:
                 f"Cannot withdraw {-cash_to_invest:,.2f}: "
                 f"the portfolio is only worth {total:,.2f}"
             )
+        self._total_weight = sum(self._weight(v) for v in positions.values())
         self.proposal = self._make_strategy(positions, cash_to_invest)
         if verbose:
             pprint(positions)
             
+
+    @staticmethod
+    def _weight(position):
+        return position.get("Weight", 1.0)
+
+    def _target(self, position):
+        '''The value this position should have.  Weights are equal by default.'''
+        return self._target_net_liquidity * self._weight(position) / self._total_weight
 
     def _make_strategy(self, positions, cash_to_invest):
         raise NotImplementedError

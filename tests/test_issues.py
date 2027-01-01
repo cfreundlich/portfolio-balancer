@@ -1,8 +1,6 @@
 """One validation class per GitHub issue (#1 - #13). All data here is made up."""
 import ast
-import contextlib
-import csv
-import io
+import json
 import os
 import subprocess
 import sys
@@ -10,15 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.pbal.csv import load
 from src.pbal.hard_rebal import HardRebal
 from src.pbal.try_avoid_sell import TryAvoidSell
+from tests import helpers
 
 ROOT = Path(__file__).resolve().parent.parent
-PNL_HEADER = "ClientAccountID,Symbol,UnrealizedSTProfit,UnrealizedSTLoss,UnrealizedLTProfit,UnrealizedLTLoss"
-POSITION_HEADER = "ClientAccountID,Symbol,PositionValue,MarkPrice"
-ACCOUNT = "U0000000"
-# each row is Symbol,PositionValue,MarkPrice,unrealized gain
+# each row is symbol, value, price, unrealized gain
 README_EXAMPLE = [
     "FTEC,15000.00,128.62,3343.9673",
     "VAW,10000.00,180.51,893.3955",
@@ -37,24 +32,18 @@ class IssueCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.path = Path(tmp.name) / "positions.csv"
+        self.path = Path(tmp.name) / "account.json"
+        self.settings = Path(tmp.name) / "settings.json"
 
-    def write_text(self, *lines, bom=False):
-        text = "\n".join(lines) + "\n"
-        self.path.write_text(text, encoding="utf-8-sig" if bom else "utf-8")
-        return str(self.path)
-
-    def write(self, *rows, bom=False):
-        """Write rows as a Flex Query export: gains, their total, then positions."""
-        gains, positions = [], []
-        for symbol, value, price, gain in csv.reader(rows):
-            gains.append(f'{ACCOUNT},{symbol},0,0,"{gain}",0')
-            positions.append(f'{ACCOUNT},{symbol},"{value}",{price}')
-        return self.write_text(PNL_HEADER, *gains, f"{ACCOUNT},,1,-1,1,-1",
-                               POSITION_HEADER, *positions, bom=bom)
+    def write(self, *rows, settings=None, **account):
+        """Write an account file, and settings that target every row equally."""
+        rows = [helpers.parse(row) for row in rows]
+        self.path.write_text(json.dumps(helpers.account(*rows, **account)))
+        self.settings.write_text(json.dumps(
+            {**helpers.SETTINGS, "targets": {row[0]: 1 for row in rows}, **(settings or {})}))
 
     def buys(self, strategy, rows, cash, increment=3):
-        s = strategy(load(self.write(*rows)), cash, False, increment)
+        s = strategy(helpers.positions(*map(helpers.parse, rows)), cash, False, increment)
         return {k: v["BuyVal"] for k, v in s.proposal.items()}
 
     def cli(self, *args):
@@ -62,7 +51,7 @@ class IssueCase(unittest.TestCase):
         try:
             return subprocess.run(
                 [sys.executable, "-c", "from src.pbal import pbal; pbal()",
-                 str(self.path), *args],
+                 str(self.path), "--settings", str(self.settings), *args],
                 cwd=ROOT, capture_output=True, text=True, timeout=5,
             )
         except subprocess.TimeoutExpired:
@@ -100,39 +89,6 @@ class Issue01DuplicateTestNames(unittest.TestCase):
         self.assertIn("class TryAvoidSellTestCase", text)
         for name in ("foo", "bar", "buz"):
             self.assertIn(f"def test_cap_loss_tiebreaker_{name}(", text)
-
-
-class Issue02ColumnOrder(IssueCase):
-    def test_reordered_and_extra_columns(self):
-        self.write_text(
-            "MarkPrice,Extra,Symbol,PositionValue", "10,x,AAA,50000", "20,y,BBB,60000",
-            "UnrealizedLTLoss,UnrealizedLTProfit,Symbol,UnrealizedSTLoss,UnrealizedSTProfit",
-            "0,0,AAA,0,0", "0,0,BBB,0,0",
-        )
-        rows = self.rows(self.cli("-c", "10000"))
-        self.assertEqual(rows["AAA"], [50000, 10, 10000, 1000])
-        self.assertEqual(rows["BBB"], [60000, 20, 0, 0])
-
-
-class Issue03DuplicateSymbols(IssueCase):
-    def load_quietly(self, *rows):
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            return load(self.write(*rows)), err.getvalue()
-
-    def test_merges_and_warns(self):
-        p, err = self.load_quietly("AAA,10000,10,5", "AAA,5000,11,-7", "BBB,12000,10,0")
-        self.assertEqual(p["AAA"]["PositionValue"], 15000)
-        self.assertEqual(p["AAA"]["LongTermPnl"], -2)
-        self.assertEqual(p["AAA"]["MarkPrice"], 10)
-        self.assertIn("AAA", err)
-        self.assertNotIn("BBB", err)
-        s = TryAvoidSell(p, 1000)
-        self.assertEqual(s.proposal["AAA"]["BuyVal"], 0)
-        self.assertEqual(s.proposal["BBB"]["BuyVal"], 1000)
-
-    def test_silent_without_duplicates(self):
-        self.assertEqual(self.load_quietly("AAA,1,1,0", "BBB,1,1,0")[1], "")
 
 
 class Issue04HardRebalanceTotals(IssueCase):
@@ -182,7 +138,7 @@ class Issue06Oversell(IssueCase):
         self.write(*self.SMALL)
         for strategy in (TryAvoidSell, HardRebal):
             with self.assertRaises(ValueError):
-                strategy(load(str(self.path)), -5000)
+                strategy(helpers.positions(*map(helpers.parse, self.SMALL)), -5000)
         self.assertCleanError(self.cli("-c", "-5000"))
 
 
@@ -237,15 +193,6 @@ class Issue09NumberFormat(IssueCase):
         self.assertEqual(line.split()[-1], "-500")
 
 
-class Issue10BomAndCommas(IssueCase):
-    def test_bom(self):
-        self.assertEqual(load(self.write("AAA,1000,10,0", bom=True))["AAA"]["PositionValue"], 1000)
-
-    def test_thousands_separator(self):
-        p = load(self.write('AAA,"1,234,567.5",10,"-1,000"'))["AAA"]
-        self.assertEqual((p["PositionValue"], p["LongTermPnl"]), (1234567.5, -1000))
-
-
 class Issue11CleanErrors(IssueCase):
     def test_missing_file(self):
         self.assertCleanError(self.cli())
@@ -258,29 +205,12 @@ class Issue11CleanErrors(IssueCase):
         self.path.write_text("")
         self.assertCleanError(self.cli("-c", "1000"))
 
-    def test_missing_section(self):
-        self.write_text(POSITION_HEADER, f"{ACCOUNT},AAA,1000,10")
-        self.assertCleanError(self.cli(), "UnrealizedSTProfit")
-        self.write_text(PNL_HEADER, f"{ACCOUNT},AAA,0,0,0,0")
-        self.assertCleanError(self.cli(), "PositionValue", "MarkPrice")
-
-    def test_missing_column(self):
-        self.write_text(PNL_HEADER, f"{ACCOUNT},AAA,0,0,0,0",
-                        "Symbol,PositionValue", "AAA,1000")
-        self.assertCleanError(self.cli(), "MarkPrice")
-
-    def test_short_row(self):
-        self.write_text(PNL_HEADER, f"{ACCOUNT},AAA,0,0,0",
-                        POSITION_HEADER, f"{ACCOUNT},AAA,1000,10")
-        self.assertCleanError(self.cli(), "AAA", "UnrealizedLTLoss")
-
     def test_bad_values(self):
-        for row, column in (("AAA,abc,10,0", "PositionValue"), ("AAA,,10,0", "PositionValue"),
-                            ("AAA,nan,10,0", "PositionValue"), ("AAA,1000,10,inf", "UnrealizedLTProfit"),
-                            ("AAA,1000,0,0", "MarkPrice"), ("AAA,1000,-1,0", "MarkPrice")):
+        for row, field in (("AAA,1000,0,0", "market_price"), ("AAA,1000,-1,0", "market_price"),
+                           ("AAA,nan,10,0", "position"), ("AAA,1000,10,inf", "unrealized_pnl")):
             with self.subTest(row=row):
                 self.write(row)
-                self.assertCleanError(self.cli(), "AAA", column)
+                self.assertCleanError(self.cli(), "AAA", field)
 
     def test_bad_cash(self):
         self.write("AAA,1000,10,0")
@@ -306,9 +236,10 @@ class Issue13Housekeeping(unittest.TestCase):
 
     @unittest.skipUnless((ROOT / ".git").exists(), "needs a git checkout")
     def test_gitignore(self):
-        for path in (".DS_Store", "src/pbal/__pycache__/", ".venv/", "current_holdings.csv"):
+        for path in (".DS_Store", "src/pbal/__pycache__/", ".venv/", "account.json", "settings.json",
+                     "current_holdings.csv", "gains.xlsx"):
             self.assertTrue(self.ignored(path), path)
-        self.assertFalse(self.ignored("tests/data/basic.csv"))
+        self.assertFalse(self.ignored("settings.example.json"))
 
     def test_import_leaves_logging_alone(self):
         code = "import src.pbal, logging; assert not logging.getLogger().handlers"

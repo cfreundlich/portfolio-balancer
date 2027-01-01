@@ -30,20 +30,20 @@ class TryAvoidSell(Strategy):
     def _buy(self, positions, final_vals, cash):
         delta = 10 ** self.increment
         heap = [
-            (v["PositionValue"], self._tax_per_dollar(v), k)
+            (v["PositionValue"] / self._weight(v), self._tax_per_dollar(v), k)
             for k, v in positions.items()
         ]
         heapq.heapify(heap)
         while heap and cash >= delta:
-            value, tax, k = heapq.heappop(heap)
-            final_vals[k] = value + delta
-            heapq.heappush(heap, (final_vals[k], tax, k))
+            _, tax, k = heapq.heappop(heap)
+            final_vals[k] += delta
+            level = final_vals[k] / self._weight(positions[k])
+            heapq.heappush(heap, (level, tax, k))
             cash -= delta
 
     def _sell(self, positions, final_vals, cash_needed):
         delta = 10 ** self.increment
         smallest = min(NOISE, delta)
-        target = self._target_net_liquidity / len(positions)
 
         # What is held above the target always adds up to at least cash_needed
         def order(k):
@@ -54,7 +54,7 @@ class TryAvoidSell(Strategy):
                 break
             held = final_vals[k]
             # the tolerance absorbs floating point error just above a whole unit
-            units = ceil((held - target) / delta - 1e-9)
+            units = ceil((held - self._target(positions[k])) / delta - 1e-9)
             if held <= 0 or units <= 0:
                 continue
             amount = min(units * delta, held, cash_needed)
