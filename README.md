@@ -94,19 +94,23 @@ The last column tells you what to do.  In the example above, all you need to do 
 Everything is shown in whole dollars and rounded to the nearest share, so the total can be slightly over or under the cash given.
 If the difference is $100 or more, a line under the table tells you.
 
-## Taxes
+## Taxes and margin interest
 Buying never triggers taxes, but freeing up cash with a negative `-c` can.
 In that case, `pbal` only sells what is above the target, starting with the least tax per dollar sold.
 Short and long-term gains are taxed at the rates you give with `--short-term-tax` and `--long-term-tax`.
 
+The code assumes a margin account, so it can also compare selling with borrowing.
+For that, pass IBKR's USD benchmark rate from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php), and your current loan if you have one:
 ```
-❯ pbal -c -2000 --short-term-tax 35 --long-term-tax 15
+❯ pbal -c -2000 --short-term-tax 35 --long-term-tax 15 --benchmark 4.14 --margin-loan 5000
 ```
-Under the table, you will see the estimated tax on the sale.
+Under the table, you will see the tax on the sale, the yearly interest on borrowing the same amount, and how soon you would have to repay the loan for borrowing to be cheaper.
 
 These are estimates, not tax advice:
 - The CSV has no tax lots, so a sale is assumed to take an even slice of an asset's short and long-term gains.
-- Wash sales, tax deductions for losses and price changes are ignored.
+- Wash sales, tax deductions for losses or interest, and changes in rates or prices are ignored.
+- Borrowing only delays the tax if you sell later to repay the loan.
+- Nothing checks your margin requirements or the risk of a margin call.
 
 To explore more features, use the `--help` flag.
 

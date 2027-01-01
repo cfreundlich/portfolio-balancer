@@ -3,7 +3,7 @@ import math
 import sys
 from tabulate import tabulate
 from .strategy import NOISE
-from .costs import DEFAULT_TAX_RATES, TaxRates, sale_tax
+from .costs import DEFAULT_TAX_RATES, MARGIN_TIERS, TaxRates, added_interest, sale_tax
 from .hard_rebal import HardRebal
 from .try_avoid_sell import TryAvoidSell
 from .csv import load
@@ -24,6 +24,13 @@ def tax_rate(text):
     value = finite_number(text)
     if not 0 <= value <= 100:
         raise argparse.ArgumentTypeError(f"must be a percentage from 0 to 100, got {text!r}")
+    return value
+
+
+def loan_amount(text):
+    value = finite_number(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must not be negative, got {text!r}")
     return value
 
 
@@ -69,7 +76,7 @@ def _parser():
         help="Strategy to use to rebalance portfolio. Default is try_avoid_sell.  See https://github.com/cfreundlich/portfolio-balancer and look at code for details.",
     )
 
-    # named arguments for tax rates, in percent
+    # named arguments for taxes and margin interest, all rates in percent
     parser.add_argument(
         "--short-term-tax",
         type=tax_rate,
@@ -84,6 +91,26 @@ def _parser():
         metavar="PERCENT",
         help="Your tax rate on long-term gains, including state tax. Default is %(default)g",
     )
+    parser.add_argument(
+        "-b",
+        "--benchmark",
+        type=finite_number,
+        metavar="PERCENT",
+        help="IBKR's USD benchmark (BM) overnight rate. Needed to estimate margin interest. It is the rate charged minus the spread at https://www.interactivebrokers.com/en/trading/margin-rates.php",
+    )
+    parser.add_argument(
+        "--margin-loan",
+        type=loan_amount,
+        default=0.0,
+        help="Your current USD margin loan, as a positive number. Default is 0",
+    )
+    parser.add_argument(
+        "--plan",
+        choices=list(MARGIN_TIERS),
+        default="pro",
+        help="Your IBKR plan, which sets the margin spread. Default is pro",
+    )
+
     # named argument for verbosity
     parser.add_argument(
         "-v",
@@ -140,11 +167,31 @@ def _print_summary(table, cash, increment):
 
 def _print_costs(strategy, args):
     sales = strategy.sales()
-    if not sales:
-        return
     sold = sum(amount for _, amount in sales)
-    tax = sale_tax(sales, strategy.tax_rates)
+    # selling is weighed against borrowing the same amount
+    borrowed = sold or max(args.cash, 0.0)
+    if not borrowed:
+        return
+
+    print()
+    if sales:
+        tax = sale_tax(sales, strategy.tax_rates)
+        print(
+            f"Selling {round(sold):,} costs about {round(tax):,} in tax "
+            f"({args.short_term_tax:g}% short-term, {args.long_term_tax:g}% long-term)"
+        )
+    if args.benchmark is None:
+        print("Pass --benchmark to estimate margin interest")
+        return
+
+    interest = added_interest(borrowed, args.margin_loan, args.benchmark / 100, args.plan)
     print(
-        f"\nSelling {round(sold):,} costs about {round(tax):,} in tax "
-        f"({args.short_term_tax:g}% short-term, {args.long_term_tax:g}% long-term)"
+        f"Borrowing {round(borrowed):,} costs about {round(interest):,} a year in interest "
+        f"({interest / borrowed:.2%}, IBKR {args.plan}, on top of a "
+        f"{round(args.margin_loan):,} loan)"
     )
+    if sales and tax > 0 and interest > 0:
+        print(
+            f"Borrowing instead of selling is cheaper if you repay it with new money "
+            f"within {12 * tax / interest:.0f} months"
+        )
