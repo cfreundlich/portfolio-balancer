@@ -3,14 +3,16 @@ import math
 import sys
 from tabulate import tabulate
 from .strategy import NOISE
-from .costs import added_interest, sale_tax
+from .costs import Gains, added_interest, sale_gains, sale_tax
 from .hard_rebal import HardRebal
 from .try_avoid_sell import TryAvoidSell
+from .tax_budget import TaxBudget
 from .account import load_account
 from .settings import load_settings
 
 
-STRATEGIES = {"hard_rebalance": HardRebal, "try_avoid_sell": TryAvoidSell}
+STRATEGIES = {"hard_rebalance": HardRebal, "try_avoid_sell": TryAvoidSell,
+              "tax_budget": TaxBudget}
 DEFAULT_ACCOUNT = "account.json"
 DEFAULT_SETTINGS = "settings.json"
 
@@ -77,6 +79,12 @@ def _parser():
         metavar="PERCENT",
         help="IBKR's USD benchmark (BM) overnight rate. Needed to estimate margin interest. It is the rate charged minus the spread at https://www.interactivebrokers.com/en/trading/margin-rates.php",
     )
+    parser.add_argument(
+        "--gain-limit",
+        type=finite_number,
+        help="The most gains tax_budget may realize. Default is the losses you have left this year",
+    )
+
     # named argument for verbosity
     parser.add_argument(
         "-v",
@@ -94,12 +102,24 @@ def pbal():
     try:
         settings = load_settings(args.settings)
         account = load_account(args.account, settings.targets)
+        if account.trade_date.year != settings.tax_year:
+            raise ValueError(
+                f"Settings are for tax year {settings.tax_year}, but the trades are for "
+                f"{account.trade_date.year}. Update the losses and gains in your settings"
+            )
     except (OSError, ValueError) as e:
         sys.exit(str(e))
 
+    # the connector does not say which term realized gains are, so assume long
+    earlier = settings.earlier_gains
+    earlier = Gains(earlier.short, earlier.long + account.realized)
+    losses_left = max(-sum(earlier), 0.0)
+    gain_limit = losses_left if args.gain_limit is None else args.gain_limit
+
     try:
         s = STRATEGIES[args.strategy](
-            account.positions, args.cash, args.verbose, args.increment, settings.tax_rates
+            account.positions, args.cash, args.verbose, args.increment, settings.tax_rates,
+            gain_limit,
         )
     except ValueError as e:
         sys.exit(str(e))
@@ -109,7 +129,14 @@ def pbal():
     _print_summary(table, args.cash, args.increment)
     for symbol, p in account.unlisted.items():
         print(f"Left alone, not in targets: {symbol} {p['PositionValue']:,.0f}")
-    _print_costs(s, args, settings, account.loan)
+    _print_costs(s, args, settings, account.loan, earlier)
+    if isinstance(s, TaxBudget):
+        value, gain = s.remaining()
+        if value:
+            print(
+                f"Still {round(value):,} above target. "
+                f"Moving it would realize {round(gain):,} more in gains"
+            )
 
 
 def _print_summary(table, cash, increment):
@@ -129,7 +156,7 @@ def _print_summary(table, cash, increment):
             print(f"Cash is below the ${10**increment:,} increment. Try -i {max(smaller)}")
 
 
-def _print_costs(strategy, args, settings, loan):
+def _print_costs(strategy, args, settings, loan, earlier):
     sales = strategy.sales()
     sold = sum(amount for _, amount in sales)
     # selling is weighed against borrowing the same amount
@@ -139,10 +166,15 @@ def _print_costs(strategy, args, settings, loan):
 
     print()
     if sales:
-        tax = sale_tax(sales, strategy.tax_rates)
+        tax = sale_tax(sales, strategy.tax_rates, earlier)
         print(
             f"Selling {round(sold):,} costs about {round(tax):,} in tax "
             f"({settings.tax_rates.short * 100:g}% short-term, {settings.tax_rates.long * 100:g}% long-term)"
+        )
+        gains, losses = sum(sale_gains(sales)), max(-sum(earlier), 0.0)
+        print(
+            f"It realizes {round(gains):,} in gains. Losses left to offset them: "
+            f"{round(losses):,} before, {round(max(losses - gains, 0.0)):,} after"
         )
     if args.benchmark is None:
         print("Pass --benchmark to estimate margin interest")

@@ -13,5 +13,14 @@
   },
   "short_term_tax": 35,
   "long_term_tax": 15,
-  "plan": "pro"
+  "plan": "pro",
+  "tax_year": 2027,
+  "losses_carried_over": {
+    "short": 0,
+    "long": 1000
+  },
+  "gains_elsewhere": {
+    "short": 0,
+    "long": 0
+  }
 }

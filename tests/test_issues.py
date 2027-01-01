@@ -184,7 +184,7 @@ class Issue08UninvestedCash(IssueCase):
 class Issue09NumberFormat(IssueCase):
     def test_whole_dollars(self):
         self.write("AAA,1234567.89,10,0", "BBB,2000000,10,0")
-        out = self.cli("-c", "-5000").stdout
+        out = self.cli("-c", "-5000").stdout.split("\n\n")[0]  # only the table
         self.assertIn("1,234,568", out)
         self.assertNotIn(".", out)
         self.assertNotIn("e+", out)

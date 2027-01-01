@@ -68,8 +68,14 @@ If the difference is $100 or more, a line under the table tells you.
 
 ## Taxes and margin interest
 Buying never triggers taxes, but freeing up cash with a negative `-c` can.
-In that case, `pbal` only sells what is above the target, starting with the least tax per dollar sold.
+In that case, the default strategy only sells what is above the target, starting with the least tax per dollar sold.
 Short and long-term gains are taxed at the rates in your settings.
+
+Losses offset gains first. In your settings, `losses_carried_over` holds capital losses from earlier years, as positive numbers, and `gains_elsewhere` holds what you realized this year outside this account, with losses as negative numbers. Both are for `tax_year`, so update them every January.
+
+To rebalance without a large tax bill, use `-s tax_budget`.
+It moves money from funds above the target to those furthest below it, and stops when the gains use up the losses you have left.
+You can set another limit with `--gain-limit`. Running it once a year moves you toward the target over time.
 
 It can also compare selling with borrowing. For that, pass IBKR's USD benchmark rate from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php):
 ```

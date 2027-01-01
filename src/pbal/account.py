@@ -27,7 +27,7 @@ TRADE_PERIODS = {
 }
 KEYS = {"trade_date", "summary", "positions", "trades", "prices"}
 
-Account = namedtuple("Account", ["trade_date", "positions", "unlisted", "loan"])
+Account = namedtuple("Account", ["trade_date", "positions", "unlisted", "loan", "realized"])
 
 
 def _field(row, key, name):
@@ -113,6 +113,16 @@ def _split_gains(positions, trades, trade_date):
         positions[symbol]["LongTermPnl"] -= gain
 
 
+def _realized(trades, year):
+    '''Gain on everything sold in the given year.  The term is not reported.'''
+    return sum(
+        number(_field(t, "realized_pnl", "a trade"), "realized_pnl")
+        for t in trades
+        if _field(t, "side", "a trade") == "SELL"
+        and _date(_field(t, "trade_time", "a trade"), "trade_time").year == year
+    )
+
+
 def load_account(fname, targets):
     data = read_json(fname)
     check_keys(data, KEYS, fname)
@@ -131,7 +141,8 @@ def load_account(fname, targets):
     if abs(total - gross) > max(1.0, 0.005 * gross):
         raise ValueError(f"Positions add up to {total:,.0f}, but the account has {gross:,.0f}")
 
-    _split_gains(held, _load_trades(data["trades"]), trade_date)
+    trades = _load_trades(data["trades"])
+    _split_gains(held, trades, trade_date)
 
     positions = {}
     for symbol, weight in targets.items():
@@ -158,4 +169,5 @@ def load_account(fname, targets):
         positions=positions,
         unlisted={k: p for k, p in held.items() if k not in targets},
         loan=max(-cash, 0.0),
+        realized=_realized(trades, trade_date.year),
     )

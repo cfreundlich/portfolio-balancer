@@ -6,6 +6,9 @@ SETTINGS = {
     "short_term_tax": 40,
     "long_term_tax": 20,
     "plan": "pro",
+    "tax_year": 2027,
+    "losses_carried_over": {"short": 0, "long": 0},
+    "gains_elsewhere": {"short": 0, "long": 0},
 }
 
 
