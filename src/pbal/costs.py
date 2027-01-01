@@ -6,7 +6,6 @@ from collections import namedtuple
 
 
 TaxRates = namedtuple("TaxRates", ["short", "long"])
-DEFAULT_TAX_RATES = TaxRates(short=0.24, long=0.15)
 
 # IBKR charges each slice of a USD loan the benchmark rate plus a spread:
 # (upper limit of the slice, spread).  Spreads as of December 2026, from

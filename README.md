@@ -17,22 +17,20 @@ This makes trading very boring, but it minimizes variance without sacrificing ex
 Check out my [companion blog post](https://cfreundlich.github.io/portfolio-balancer/) for more motivation and explanation of this strategy and how it is executed in this library.
 
 # Usage
-## Download Up-to-date portfolio data
-This code was written with the IBKR margin trading account in mind.
-The CSV comes from a [Flex Query](https://portal.interactivebrokers.com/AccountManagement/AmAuthentication?action=RM_FLEX_QUERIES) that I call "Portfolio Balancer".
-To make your own, create an Activity Flex Query with CSV output, column headers on, and these two sections:
+## Connect to your account
+This code was written with an IBKR margin account in mind, and it is meant to be run by Claude.
+Connect Claude to [IBKR's official connector](https://www.interactivebrokers.com/en/trading/ai-integrations.php), and it can read your positions, loan and recent trades without any exports:
+```bash
+claude mcp add --transport http ibkr https://api.ibkr.com/v1/api/mcp-public
+```
+Claude saves the connector's replies in `account.json`. The format is described in [account.py](./src/pbal/account.py). If you do not use IBKR, you can write that file yourself.
 
-| Section | Columns |
-| --- | --- |
-| Realized and unrealized performance summary | `ClientAccountID`, `Symbol`, `UnrealizedSTProfit`, `UnrealizedSTLoss`, `UnrealizedLTProfit`, `UnrealizedLTLoss` |
-| Open positions | `ClientAccountID`, `Symbol`, `PositionValue`, `MarkPrice` |
+## Choose your targets
+Copy `settings.example.json` to `settings.json`, then list your funds, tax rates in percent, and IBKR plan (`pro` or `lite`).
+The numbers next to the funds are weights, so equal numbers mean equal shares.
+Anything you hold that is not on the list is left alone.
 
-The CSV has both sections in one file, each with its own header row, as in the example below and in the [tests](./tests/data).
-`ClientAccountID` is not used, and the order of the sections and columns does not matter.
-
-Save the file as `current_holdings.csv` in the root of this repo. Git ignores every CSV outside `tests/data`, so your holdings stay out of your commits. Never put a real export in `tests/data`.
-
-If you do not use IBKR, then creating the CSV is up-to-you, but it should not be very difficult.
+Git ignores both files, so your finances stay out of your commits.
 
 ## Install and run the cli
 ```bash
@@ -44,37 +42,11 @@ pip install .
 Now, you are all set to run the `pbal` command to suggest some trades you can make to push your portfolio allocations toward the target.
 
 ## Example
-Suppose you have a portfolio with the following positions in the CSV format this software is expecting:
-```
-"ClientAccountID","Symbol","UnrealizedSTProfit","UnrealizedSTLoss","UnrealizedLTProfit","UnrealizedLTLoss"
-"U0000000","FTEC","0","0","3343.9673","0"
-"U0000000","VAW","0","0","893.3955","0"
-"U0000000","VCR","0","0","1700.9984","0"
-"U0000000","VDC","0","0","0","-1192.065125"
-"U0000000","VHT","0","0","18.5908","0"
-"U0000000","VIS","0","0","0","-2382.175"
-"U0000000","VNQ","0","0","0","-1745.915301"
-"U0000000","VOX","0","0","0","-2075.3452"
-"U0000000","VPU","0","0","4933.423","0"
-"U0000000","VSMAX","0","0","802.809999","0"
-"U0000000","","0","0","11693.184999","-7395.500626"
-"ClientAccountID","Symbol","PositionValue","MarkPrice"
-"U0000000","FTEC","15000.00","128.62"
-"U0000000","VAW","10000.00","180.51"
-"U0000000","VCR","6798.48","279.68"
-"U0000000","VDC","8000","192.75"
-"U0000000","VHT","12000.43","242.65"
-"U0000000","VIS","9000","203.87"
-"U0000000","VNQ","9500","83.1"
-"U0000000","VOX","9500.14","105.39"
-"U0000000","VPU","13000.99","140.63"
-"U0000000","VSMAX","20100.44","94.73"
-```
-Let's assume this file is saved as `current_holdings.csv` in the directory you are in.  Note that this is the default location the software will look for the CSV, but I will show the full command in the example below.
+Suppose you hold the ten ETFs above, in the amounts shown under `InitialValue` below.
 
 Suppose you just pawned a $4000 diamond watch you "found" in a parking lot, and you decide you want to take an additional $1000 in margin from your broker, and that you want to plow it all into your brokerage account.  You also don't want to bother with trades less than $100, so you use the following command and output:
 ```
-❯ pbal current_holdings.csv -i 2 -c 5000
+❯ pbal -i 2 -c 5000
 Symbol      InitialValue    MarkPrice    BuyVal    BuyShares
 --------  --------------  -----------  --------  -----------
 FTEC              15,000          129         0            0
@@ -97,17 +69,16 @@ If the difference is $100 or more, a line under the table tells you.
 ## Taxes and margin interest
 Buying never triggers taxes, but freeing up cash with a negative `-c` can.
 In that case, `pbal` only sells what is above the target, starting with the least tax per dollar sold.
-Short and long-term gains are taxed at the rates you give with `--short-term-tax` and `--long-term-tax`.
+Short and long-term gains are taxed at the rates in your settings.
 
-The code assumes a margin account, so it can also compare selling with borrowing.
-For that, pass IBKR's USD benchmark rate from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php), and your current loan if you have one:
+It can also compare selling with borrowing. For that, pass IBKR's USD benchmark rate from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php):
 ```
-❯ pbal -c -2000 --short-term-tax 35 --long-term-tax 15 --benchmark 4.14 --margin-loan 5000
+❯ pbal -c -2000 --benchmark 4.14
 ```
 Under the table, you will see the tax on the sale, the yearly interest on borrowing the same amount, and how soon you would have to repay the loan for borrowing to be cheaper.
 
 These are estimates, not tax advice:
-- The CSV has no tax lots, so a sale is assumed to take an even slice of an asset's short and long-term gains.
+- Shares bought in the past year count as short-term. A sale is assumed to take an even slice of an asset's short and long-term gains, although IBKR sells the oldest shares first by default.
 - Wash sales, tax deductions for losses or interest, and changes in rates or prices are ignored.
 - Borrowing only delays the tax if you sell later to repay the loan.
 - Nothing checks your margin requirements or the risk of a margin call.

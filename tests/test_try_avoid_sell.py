@@ -1,12 +1,17 @@
 import unittest
+from src.pbal.costs import TaxRates
 from src.pbal.try_avoid_sell import TryAvoidSell
-from src.pbal.csv import load
+from tests.helpers import positions as make_positions
 
 
 class TryAvoidSellTestCase(unittest.TestCase):
     @staticmethod
+    def _tied(**gains):
+        return make_positions(*((k, 50000, 10, gain) for k, gain in gains.items()))
+
+    @staticmethod
     def _basic(cash):
-        positions = load("tests/data/basic.csv")
+        positions = make_positions(("FOO", 50000, 10, -1000), ("BAR", 100000, 5, 1000))
         return TryAvoidSell(positions, cash)
 
     def test_basic_0_new_investment(self):
@@ -30,22 +35,22 @@ class TryAvoidSellTestCase(unittest.TestCase):
         self.assertEqual(s.proposal["BAR"]["BuyVal"], -10000.0)
 
     def test_cap_loss_tiebreaker_foo(self):
-        positions = load("tests/data/caploss-foo.csv")
-        s = TryAvoidSell(positions, -1000)
+        positions = self._tied(FOO=-2000, BAR=-1000, BUZ=0)
+        s = TryAvoidSell(positions, -1000, tax_rates=TaxRates(0.3, 0.2))
         self.assertEqual(s.proposal["FOO"]["BuyVal"], -1000.0)
         self.assertEqual(s.proposal["BAR"]["BuyVal"], 0)
         self.assertEqual(s.proposal["BUZ"]["BuyVal"], 0)
 
     def test_cap_loss_tiebreaker_bar(self):
-        positions = load("tests/data/caploss-bar.csv")
-        s = TryAvoidSell(positions, -1000)
+        positions = self._tied(FOO=0, BAR=-1000, BUZ=0)
+        s = TryAvoidSell(positions, -1000, tax_rates=TaxRates(0.3, 0.2))
         self.assertEqual(s.proposal["FOO"]["BuyVal"], 0)
         self.assertEqual(s.proposal["BAR"]["BuyVal"], -1000.0)
         self.assertEqual(s.proposal["BUZ"]["BuyVal"], 0)
 
     def test_cap_loss_tiebreaker_buz(self):
-        positions = load("tests/data/caploss-buz.csv")
-        s = TryAvoidSell(positions, -1000)
+        positions = self._tied(FOO=0, BAR=0, BUZ=-1000)
+        s = TryAvoidSell(positions, -1000, tax_rates=TaxRates(0.3, 0.2))
         self.assertEqual(s.proposal["FOO"]["BuyVal"], 0)
         self.assertEqual(s.proposal["BAR"]["BuyVal"], 0)
         self.assertEqual(s.proposal["BUZ"]["BuyVal"], -1000.0)
@@ -56,7 +61,7 @@ class TryAvoidSellTestCase(unittest.TestCase):
             k: {"Symbol": k, "PositionValue": v, "MarkPrice": 10.0, "ShortTermPnl": 0.0, "LongTermPnl": pnl}
             for k, v, pnl in rows
         }
-        s = TryAvoidSell(positions, cash)
+        s = TryAvoidSell(positions, cash, tax_rates=TaxRates(0.3, 0.2))
         return {k: v["BuyVal"] for k, v in s.proposal.items()}
 
     def test_tiebreaker_is_constant_while_selling(self):

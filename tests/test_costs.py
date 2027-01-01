@@ -73,7 +73,7 @@ class SellOrderTestCase(unittest.TestCase):
 class CostOutputTestCase(IssueCase):
     def test_sell_versus_borrow(self):
         self.write("AAA,20000,10,10000")
-        out = self.cli("-c", "-10000", "--long-term-tax", "20", "-b", "4.5").stdout
+        out = self.cli("-c", "-10000", "-b", "4.5").stdout
         self.assertIn("Selling 10,000 costs about 1,000 in tax", out)
         self.assertIn("Borrowing 10,000 costs about 600 a year in interest (6.00%", out)
         self.assertIn("within 20 months", out)
@@ -88,10 +88,10 @@ class CostOutputTestCase(IssueCase):
         self.write("AAA,20000,10,10000")
         self.assertIn("Pass --benchmark", self.cli("-c", "-1000").stdout)
 
-    def test_bad_rates(self):
-        self.write("AAA,1000,10,0")
-        self.assertCleanError(self.cli("--long-term-tax", "101"))
-        self.assertCleanError(self.cli("--margin-loan=-5"))
+    def test_uses_loan_from_account(self):
+        self.write("AAA,200000,10,0", cash=-100000)
+        self.assertIn("(5.50%, IBKR pro, on top of a 100,000 loan)",
+                      self.cli("-c", "10000", "-b", "4.5").stdout)
 
 
 if __name__ == "__main__":

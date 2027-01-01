@@ -3,22 +3,18 @@ from .strategy import Strategy
 
 
 class HardRebal(Strategy):
-    '''Sell and buy in order to equalize the values all assets in 
-    your portfolio, adding or freeing up cash depending on the user input for 
+    '''Sell and buy in order to bring all assets in 
+    your portfolio to their targets, adding or freeing up cash depending on the user input for 
     cash.  Trades are rounded to the increment so that they never spend more
     than the cash given, and never sell more of an asset than you hold.'''
-    def _target(self, positions):
-        return self._target_net_liquidity / len(positions)
-
     def _make_strategy(self, positions, cash_to_invest):
         if not positions:
             return positions
 
         delta = 10 ** self.increment
-        target = self._target(positions)
         units, remainders = {}, {}
         for k, p in positions.items():
-            raw = (target - p["PositionValue"]) / delta
+            raw = (self._target(p) - p["PositionValue"]) / delta
             # the tolerance absorbs floating point error just below a whole unit
             units[k] = floor(raw + 1e-9)
             remainders[k] = raw - units[k]
