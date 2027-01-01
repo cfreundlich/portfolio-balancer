@@ -26,7 +26,7 @@ claude mcp add --transport http ibkr https://api.ibkr.com/v1/api/mcp-public
 Claude saves the connector's replies in `account.json`. The format is described in [account.py](./src/pbal/account.py). If you do not use IBKR, you can write that file yourself.
 
 ## Choose your targets
-Copy `settings.example.json` to `settings.json`, then list your funds, tax rates in percent, and IBKR plan (`pro` or `lite`).
+Copy `settings.example.json` to `settings.json`, then fill in your funds, tax rates, IBKR plan (`pro` or `lite`) and borrowing limit. Rates are in percent.
 The numbers next to the funds are weights, so equal numbers mean equal shares.
 Anything you hold that is not on the list is left alone.
 
@@ -77,32 +77,27 @@ To rebalance without a large tax bill, use `-s tax_budget`.
 It moves money from funds above the target to those furthest below it, and stops when the gains use up the losses you have left.
 You can set another limit with `--gain-limit`. Running it once a year moves you toward the target over time.
 
-It can also compare selling with borrowing. For that, pass IBKR's USD benchmark rate from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php):
+### Borrowing
+Use `--borrow` to buy on margin, and `--cash` for new money. They add up, so `-c -2000 --borrow 2000` withdraws $2,000 without selling anything.
 ```
-❯ pbal -c -2000 --benchmark 4.14
+❯ pbal --borrow 2000 --benchmark 4.14
 ```
-Under the table, you will see the tax on the sale, the yearly interest on borrowing the same amount, and how soon you would have to repay the loan for borrowing to be cheaper.
+The benchmark is IBKR's USD overnight rate, from their [margin rates page](https://www.interactivebrokers.com/en/trading/margin-rates.php).
+Under the table, you will see your loan, the room left to borrow, the yearly interest before and after deductions, and how far prices could fall before a margin call.
+
+`max_loan_percent` is the most you want to borrow, as a share of your positions. Borrowing to buy more does not raise that limit. `pbal` refuses proposals that borrow past it.
+`interest_deduction_percent` is the share of interest you get back at tax time. It is only applied to money that goes into investments.
 
 These are estimates, not tax advice:
-- Shares bought in the past year count as short-term. A sale is assumed to take an even slice of an asset's short and long-term gains, although IBKR sells the oldest shares first by default.
-- Wash sales, tax deductions for losses or interest, and changes in rates or prices are ignored.
-- Borrowing only delays the tax if you sell later to repay the loan.
-- Nothing checks your margin requirements or the risk of a margin call.
+- Shares bought in the past year count as short-term. A sale is assumed to take an even slice of an asset's gains. IBKR sells the oldest shares first by default, which can realize more, so check your tax lot method.
+- Wash sales, and changes in rates or prices, are ignored.
+- Whether you can deduct interest depends on your tax return.
+- The margin call estimate assumes IBKR keeps asking for the same share of your portfolio's value, but it can ask for more at any time.
 
 To explore more features, use the `--help` flag.
 
-# To Do: Use the IBKR Client Portal to automate trade execution
-This would be the last step to making this process extremely mindless and thus ideal for me.
-However, it is a work-in-progress.
-
-## Steps I have successfully completed
-Follow the [IBKR Client Portal Quickstart Guide](https://interactivebrokers.github.io/cpwebapi/quickstart).
-- I put my installation in `~/bin`, so if you put your binaries somewhere else, modify accordingly.
-- For MacOS Ventura users, port 5000 is used by the system, so you will need to change that in order to run.
-- Do not forget to generate your own cert (see [the guide](https://interactivebrokers.github.io/cpwebapi/use-cases#invalid-ssl-certificate))
-Starting the server:
-```bash
-cd ~/bin/clientportal/
-bin/run.sh root/conf.yaml
-```
-I have personally not made their auth system work.  See [my notebook](./notebooks/main.ipynb) for details.
+# Draft orders
+`pbal --json` prints the same proposal as orders, which Claude can turn into drafts in IBKR. You review and submit each one yourself.
+Sales come first, and every draft is a limit order within 0.5% of the last price.
+Mutual funds are marked `enter_by_hand`, because the connector cannot draft them.
+If orders or drafts are already waiting in IBKR, `pbal` refuses, so that running it twice does not double your trades.

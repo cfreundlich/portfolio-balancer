@@ -10,7 +10,7 @@ ROWS = ("LOW", 20_000, 10, 0), ("CHEAP", 60_000, 10, 6_000), ("BIG", 70_000, 10,
 
 class TaxBudgetTestCase(unittest.TestCase):
     def strategy(self, limit, cash=0, rows=ROWS, increment=3):
-        return TaxBudget(positions(*rows), cash, False, increment, TaxRates(0.4, 0.2), limit)
+        return TaxBudget(positions(*rows), cash, increment, TaxRates(0.4, 0.2), limit)
 
     def buys(self, *args, **kwargs):
         s = self.strategy(*args, **kwargs)

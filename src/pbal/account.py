@@ -5,6 +5,8 @@
   "summary": get_account_summary,
   "positions": get_account_positions,
   "trades": {period: get_account_trades, for every period in TRADE_PERIODS},
+  "orders": get_account_orders,
+  "instructions": get_order_instructions,
   "prices": {"VPU": 180.5}          only for target funds that are not held
 }
 
@@ -25,9 +27,10 @@ TRADE_PERIODS = {
     "THREE_QUARTERS_AGO",
     "FOUR_QUARTERS_AGO",
 }
-KEYS = {"trade_date", "summary", "positions", "trades", "prices"}
+KEYS = {"trade_date", "summary", "positions", "trades", "orders", "instructions", "prices"}
 
-Account = namedtuple("Account", ["trade_date", "positions", "unlisted", "loan", "realized"])
+Account = namedtuple("Account", ["trade_date", "positions", "unlisted", "cash", "gross", "maintenance_margin", "realized",
+                "waiting"])
 
 
 def _field(row, key, name):
@@ -163,11 +166,20 @@ def load_account(fname, targets):
             raise ValueError(f"{symbol} is not held. Add its price to prices")
         positions[symbol]["Weight"] = weight
 
-    cash = number(_field(data["summary"], "total_cash_value", "summary"), "total_cash_value")
+    cash, maintenance_margin = (
+        number(_field(data["summary"], k, "summary"), k)
+        for k in ("total_cash_value", "maintenance_margin")
+    )
+    waiting = _field(data["orders"], "orders", "orders") + _field(
+        data["instructions"], "instructions", "instructions"
+    )
     return Account(
         trade_date=trade_date,
         positions=positions,
         unlisted={k: p for k, p in held.items() if k not in targets},
-        loan=max(-cash, 0.0),
+        cash=cash,  # negative for a margin loan
+        gross=gross,
+        maintenance_margin=maintenance_margin,
+        waiting=len(waiting),
         realized=_realized(trades, trade_date.year),
     )
