@@ -94,6 +94,20 @@ The last column tells you what to do.  In the example above, all you need to do 
 Everything is shown in whole dollars and rounded to the nearest share, so the total can be slightly over or under the cash given.
 If the difference is $100 or more, a line under the table tells you.
 
+## Taxes
+Buying never triggers taxes, but freeing up cash with a negative `-c` can.
+In that case, `pbal` only sells what is above the target, starting with the least tax per dollar sold.
+Short and long-term gains are taxed at the rates you give with `--short-term-tax` and `--long-term-tax`.
+
+```
+❯ pbal -c -2000 --short-term-tax 35 --long-term-tax 15
+```
+Under the table, you will see the estimated tax on the sale.
+
+These are estimates, not tax advice:
+- The CSV has no tax lots, so a sale is assumed to take an even slice of an asset's short and long-term gains.
+- Wash sales, tax deductions for losses and price changes are ignored.
+
 To explore more features, use the `--help` flag.
 
 # To Do: Use the IBKR Client Portal to automate trade execution

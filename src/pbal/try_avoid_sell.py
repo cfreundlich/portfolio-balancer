@@ -1,4 +1,6 @@
 import heapq
+from math import ceil
+from .costs import tax_per_dollar
 from .strategy import NOISE, Strategy
 
 
@@ -6,10 +8,11 @@ class TryAvoidSell(Strategy):
     """which will only buy assets to try to approach the target.  It raises the
     floor of your portfolio, buying low incrementally.  This avoids incurring
     capital gains taxes.  If you tell this strategy to free up cash (giving
-    the cash option a negative sign), then it will sell your highest value
-    assets first, using capital gains tax exposure (unrealized gain per dollar
-    held) as a tie-breaker.  It never sells more of an asset than you hold.  An
-    amount under $100 is added to another sale or skipped, not sold alone."""
+    the cash option a negative sign), then it will only sell assets that are
+    above the target, starting with the least capital gains tax per dollar.  It
+    stops within one increment of the target, and never sells more of an asset
+    than you hold.  An amount under $100 is added to another sale or skipped,
+    not sold alone."""
 
     def _make_strategy(self, positions, cash_to_invest):
         final_vals = {k: v["PositionValue"] for k, v in positions.items()}
@@ -21,39 +24,42 @@ class TryAvoidSell(Strategy):
             v["BuyVal"] = final_vals[k] - v["PositionValue"]
         return positions
 
-    @staticmethod
-    def _gain_per_dollar(position):
-        value = position["PositionValue"]
-        return (position["ShortTermPnl"] + position["LongTermPnl"]) / value if value else 0.0
+    def _tax_per_dollar(self, position):
+        return tax_per_dollar(position, self.tax_rates)
 
     def _buy(self, positions, final_vals, cash):
         delta = 10 ** self.increment
         heap = [
-            (v["PositionValue"], self._gain_per_dollar(v), k)
+            (v["PositionValue"], self._tax_per_dollar(v), k)
             for k, v in positions.items()
         ]
         heapq.heapify(heap)
         while heap and cash >= delta:
-            value, gain, k = heapq.heappop(heap)
+            value, tax, k = heapq.heappop(heap)
             final_vals[k] = value + delta
-            heapq.heappush(heap, (final_vals[k], gain, k))
+            heapq.heappush(heap, (final_vals[k], tax, k))
             cash -= delta
 
     def _sell(self, positions, final_vals, cash_needed):
         delta = 10 ** self.increment
-        heap = [
-            (-v["PositionValue"], self._gain_per_dollar(v), k)
-            for k, v in positions.items()
-            if v["PositionValue"] > 0
-        ]
-        heapq.heapify(heap)
         smallest = min(NOISE, delta)
-        while heap and cash_needed >= smallest:
-            neg_value, gain, k = heapq.heappop(heap)
+        target = self._target_net_liquidity / len(positions)
+
+        # What is held above the target always adds up to at least cash_needed
+        def order(k):
+            return self._tax_per_dollar(positions[k]), -final_vals[k]
+
+        for k in sorted(positions, key=order):
+            if cash_needed < smallest:
+                break
+            held = final_vals[k]
+            # the tolerance absorbs floating point error just above a whole unit
+            units = ceil((held - target) / delta - 1e-9)
+            if held <= 0 or units <= 0:
+                continue
+            amount = min(units * delta, held, cash_needed)
             # take a small remainder now instead of as a tiny extra sale
-            wanted = cash_needed if cash_needed < delta + smallest else delta
-            amount = min(wanted, -neg_value)
-            final_vals[k] = -neg_value - amount
-            if final_vals[k] > 0:
-                heapq.heappush(heap, (-final_vals[k], gain, k))
+            if cash_needed - amount < smallest:
+                amount = min(cash_needed, held)
+            final_vals[k] = held - amount
             cash_needed -= amount
